@@ -321,6 +321,11 @@ Règles : RG11, RG14 et RG15. La mise en ligne se fait sur le dépôt public du 
 | GET | `/api/versions/` | Public | Versions des données, avec rapport de qualité |
 | GET | `/api/versions/compare/?de=&vers=` | Public | Différences entre deux versions : arrêts, lignes, trajets (F11) |
 | GET | `/api/corrections/?version=` | Public | Corrections d'une version par rapport au GTFS d'origine (licence) |
+| POST | `/api/auth/register/` | Public | Inscription : pseudo (public, unique sans casse), email (privé, identifiant), mot de passe, acceptation de la licence (RG15). Renvoie le profil et les jetons |
+| POST | `/api/auth/login/` | Public | Connexion par email et mot de passe : profil et jetons (accès 15 min, rafraîchissement 30 j) |
+| POST | `/api/auth/refresh/` | Public | Nouvelle paire de jetons ; l'ancien jeton de rafraîchissement est révoqué |
+| POST | `/api/auth/logout/` | Public | Révoque le jeton de rafraîchissement |
+| GET | `/api/auth/me/` | Contributeur | Profil : pseudo, email, date d'inscription |
 | GET | `/api/fares/?route=&from=&to=` | Public | Prix médian (seuil pour une course intercommunale) et fourchette |
 | POST | `/api/fares/` | Contributeur | Signaler un prix |
 | DELETE | `/api/fares/{id}/` | Contributeur | Supprimer son signalement, pendant 1 h (RG13) |

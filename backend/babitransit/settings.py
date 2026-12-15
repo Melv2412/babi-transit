@@ -7,6 +7,7 @@ En production, toute la configuration vient des variables d'environnement du pro
 import ctypes.util
 import os
 import sys
+from datetime import timedelta
 from pathlib import Path
 from urllib.parse import parse_qsl, unquote, urlparse
 
@@ -26,7 +27,7 @@ if ON_VERCEL:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = True
 else:
-    SECRET_KEY = os.environ.get("SECRET_KEY", "dev-only-not-secret")
+    SECRET_KEY = os.environ.get("SECRET_KEY", "dev-only-not-secret-ne-pas-utiliser-en-production")
     DEBUG = True
     ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
 
@@ -52,6 +53,8 @@ INSTALLED_APPS = [
     "django.contrib.sessions", "django.contrib.messages", "django.contrib.staticfiles",
     "django.contrib.gis",
     "rest_framework",
+    "rest_framework_simplejwt.token_blacklist",
+    "comptes",
     "transport",
     "routing",
 ]
@@ -111,4 +114,29 @@ STATIC_URL = "static/"
 # Vercel lance collectstatic au build quand STATIC_ROOT existe, puis sert ces fichiers depuis son CDN (admin).
 STATIC_ROOT = BASE_DIR / "staticfiles"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 8}},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+]
+
+# API : lecture publique ; les comptes s'authentifient par jeton JWT (en-tête Authorization: Bearer).
+# Pas de session côté API : l'admin Django garde sa propre connexion par cookie.
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework_simplejwt.authentication.JWTAuthentication"],
+    "DEFAULT_THROTTLE_RATES": {"comptes": "20/min"},
+}
+# Secret partagé avec le frontend (même valeur dans les deux projets Vercel) : il authentifie
+# l'adresse du visiteur que le BFF transmet, pour limiter le débit par visiteur (comptes/throttling.py).
+BFF_SECRET = os.environ.get("BFF_SECRET", "")
+
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=30),
+    "ROTATE_REFRESH_TOKENS": True,
+    "BLACKLIST_AFTER_ROTATION": True,
+    "UPDATE_LAST_LOGIN": True,
+}
 # Développement local : ports choisis pour ne pas gêner d'autres projets (8000, 5432).

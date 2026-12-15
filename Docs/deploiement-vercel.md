@@ -109,7 +109,11 @@ docker compose exec -e DATABASE_URL='…UNPOOLED…' web python manage.py create
 | API | `ALLOWED_HOSTS` | facultatif, ex. `.vercel.app,babitransit.ci` pour un domaine à toi |
 | API | `CSRF_TRUSTED_ORIGINS` | facultatif, ex. `https://babitransit.ci` (connexion à l'admin depuis ce domaine) |
 | API | `DJANGO_DEBUG` | `1` seulement pour déboguer, jamais laissé |
+| API | `BFF_SECRET` | aléatoire, la même valeur que côté frontend |
 | Frontend | `BACKEND_URL` | adresse du projet API |
+| Frontend | `BFF_SECRET` | la même valeur que côté API |
+
+`BFF_SECRET` sert à la limitation de débit des comptes (20 essais par minute). Les routes `/auth/*` du frontend appellent Django depuis les serveurs de Vercel : sans ce secret, Django ne voit que leur adresse, et tous les visiteurs partagent la même limite. Avec lui, le frontend transmet l'adresse de chaque visiteur et Django la croit.
 
 ## Reste à décider
 

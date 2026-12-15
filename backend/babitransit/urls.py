@@ -2,6 +2,7 @@ from django.contrib import admin
 from django.urls import path
 from django.views.generic import TemplateView
 
+from comptes import views as comptes
 from routing import views as routing_views
 from transport import api
 
@@ -19,4 +20,9 @@ urlpatterns = [
     path("api/stops/<slug:slug>/", api.place_detail),
     path("api/places/resolve/", api.places_resolve),
     path("api/itineraries/", routing_views.itineraries),
+    path("api/auth/register/", comptes.Inscription.as_view()),
+    path("api/auth/login/", comptes.Connexion.as_view()),
+    path("api/auth/refresh/", comptes.Rafraichir.as_view()),
+    path("api/auth/logout/", comptes.Deconnexion.as_view()),
+    path("api/auth/me/", comptes.Moi.as_view()),
 ]

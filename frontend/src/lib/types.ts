@@ -126,3 +126,10 @@ export interface Endpoint {
   lon: number;
   nom: string;
 }
+
+/** Le contributeur connecté (le pseudo est public, l'email jamais affiché aux autres). */
+export interface User {
+  pseudo: string;
+  email: string;
+  inscrit_le: string;
+}
