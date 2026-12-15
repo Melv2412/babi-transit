@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
+import NetworkStatus from "@/components/NetworkStatus";
 import ServiceWorker from "@/components/ServiceWorker";
 import "./globals.css";
 
@@ -23,6 +24,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="fr" className={`${geistSans.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col bg-stone-50 text-stone-900">
         {children}
+        <NetworkStatus />
         <ServiceWorker />
       </body>
     </html>

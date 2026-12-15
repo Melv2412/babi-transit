@@ -2,14 +2,14 @@
 // - Fichiers statiques de Next (/_next/static, versionnés) : cache d'abord.
 // - Pages et API : réseau d'abord, copie en cache ; hors ligne, la dernière copie vue.
 // - Tuiles de carte : cache d'abord, 300 tuiles au plus.
-const VERSION = "v1";
+const VERSION = "v2";
 const STATIC = `static-${VERSION}`;
 const PAGES = `pages-${VERSION}`;
 const TILES = `tuiles-${VERSION}`;
 const MAX_TILES = 300;
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(PAGES).then((c) => c.addAll(["/", "/hors-ligne"])).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(PAGES).then((c) => c.addAll(["/", "/lignes", "/hors-ligne"])).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {

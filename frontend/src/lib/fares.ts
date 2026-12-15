@@ -1,5 +1,6 @@
 "use client";
 
+import { post } from "./outbox";
 import type { FareTarget, MyFare } from "./types";
 
 // Appels du navigateur pour les prix : via le BFF /auth/api, qui ajoute le jeton du cookie.
@@ -23,19 +24,18 @@ export interface Sent extends MyFare {
 }
 
 export async function sendFare(target: FareTarget, montant: number, payeLe: Date) {
-  const res = await fetch("/auth/api/fares", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      ligne: target.ligne,
-      depuis: target.depuis,
-      vers: target.vers,
-      montant_fcfa: montant,
-      paye_le: payeLe.toISOString(),
-    }),
-  });
+  const body = {
+    ligne: target.ligne,
+    depuis: target.depuis,
+    vers: target.vers,
+    montant_fcfa: montant,
+    paye_le: payeLe.toISOString(),
+  };
+  const p = await post("/auth/api/fares", body, `Prix ${montant} FCFA · ${target.libelle}`);
+  if (p.queued) return { ok: true as const, queued: true as const };
+  const res = p.res;
   const data = await res.json().catch(() => null);
-  return res.ok ? { ok: true as const, data: data as Sent } : { ok: false as const, errors: readErrors(res.status, data) };
+  return res.ok ? { ok: true as const, queued: false as const, data: data as Sent } : { ok: false as const, errors: readErrors(res.status, data) };
 }
 
 export async function deleteFare(id: number): Promise<string | null> {

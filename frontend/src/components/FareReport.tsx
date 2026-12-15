@@ -58,6 +58,7 @@ function Sheet({ target, close, onSent }: { target: FareTarget; close: () => voi
   const [errors, setErrors] = useState<Errors>({});
   const [sent, setSent] = useState<Sent | null>(null);
   const [cancelled, setCancelled] = useState(false);
+  const [queued, setQueued] = useState(false);
 
   const value = amount ?? (other ? Number(other) : null);
 
@@ -67,7 +68,8 @@ function Sheet({ target, close, onSent }: { target: FareTarget; close: () => voi
     setErrors({});
     try {
       const r = await sendFare(target, value, new Date(Date.now() - WHEN[when].minutes * 60_000));
-      if (r.ok) {
+      if (r.ok && r.queued) setQueued(true);
+      else if (r.ok) {
         setSent(r.data);
         onSent?.();
       } else setErrors(r.errors);
@@ -112,6 +114,21 @@ function Sheet({ target, close, onSent }: { target: FareTarget; close: () => voi
       </>
     );
   }
+
+  if (queued)
+    return (
+      <>
+        {header}
+        <div className="flex flex-col gap-3 p-4">
+          <p className="rounded-xl bg-sky-50 px-3 py-2 text-sm text-sky-900">
+            Pas de réseau : ton signalement est gardé sur ce téléphone et sera envoyé tout seul au retour du réseau.
+          </p>
+          <button type="button" onClick={close} className="rounded-xl bg-orange-600 px-4 py-3 font-semibold text-white">
+            Fermer
+          </button>
+        </div>
+      </>
+    );
 
   if (sent) {
     const until = new Date(sent.supprimable_jusqu_a).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });

@@ -88,9 +88,12 @@ function OpenItem({ c, onChange }: { c: Correction; onChange: (c: Correction) =>
   async function confirm() {
     setBusy(true);
     setNote("");
-    const r = await confirmCorrection(c.id).catch(() => ({ ok: false as const, error: "Pas de connexion internet." }));
+    const r = await confirmCorrection(c.id, c.resume);
     setBusy(false);
-    if (r.ok) {
+    if (r.ok && r.queued) {
+      setNote("Pas de réseau : ta confirmation partira au retour du réseau.");
+      setDone(true);
+    } else if (r.ok) {
       onChange(r.data);
       setDone(true);
     } else setNote(r.error);
@@ -162,6 +165,7 @@ function Sheet({ target, close, onSent }: { target: CorrectionTarget; close: () 
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [sent, setSent] = useState<CorrectionSent | null>(null);
+  const [queued, setQueued] = useState(false);
 
   const field = (name: string) => ({
     value: fields[name] ?? "",
@@ -177,8 +181,9 @@ function Sheet({ target, close, onSent }: { target: CorrectionTarget; close: () 
     if (target.kind === "lieu") body.lieu = target.lieu;
     if (needsPoint && point) body.position = point;
     try {
-      const r = await sendCorrection(body);
-      if (r.ok) {
+      const r = await sendCorrection(body, `${CHOICES[target.kind].find((c) => c.type === type)?.label ?? "Correction"}${"nom" in target ? ` · ${target.nom}` : ""}`);
+      if (r.ok && r.queued) setQueued(true);
+      else if (r.ok) {
         setSent(r.data);
         onSent(r.data);
       } else setErrors(r.errors);
@@ -203,6 +208,21 @@ function Sheet({ target, close, onSent }: { target: CorrectionTarget; close: () 
 
   if (user === undefined) return <>{header}<p className="p-4 text-sm text-stone-500">Chargement…</p></>;
   if (!user) return <>{header}<NeedAccount action="signaler une correction" /></>;
+
+  if (queued)
+    return (
+      <>
+        {header}
+        <div className="flex flex-col gap-3 p-4">
+          <p className="rounded-xl bg-sky-50 px-3 py-2 text-sm text-sky-900">
+            Pas de réseau : ton signalement est gardé sur ce téléphone et sera envoyé tout seul au retour du réseau.
+          </p>
+          <button type="button" onClick={close} className="rounded-xl bg-orange-600 px-4 py-3 font-semibold text-white">
+            Fermer
+          </button>
+        </div>
+      </>
+    );
 
   if (sent)
     return (

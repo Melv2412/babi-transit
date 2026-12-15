@@ -189,6 +189,8 @@ V1 : les signalements sont proposés depuis la page d'une ligne (arrêt manquant
 - Mise en cache des pages de ligne et des itinéraires consultés.
 - Hors ligne : consultation de ce qui est en cache ; les signalements sont mis en file d'attente et envoyés au retour du réseau.
 
+V1 : le service worker garde les pages, l'API et les tuiles de carte déjà vues (réseau d'abord, copie en cache ; tuiles : 300 au plus) ; l'accueil et la liste des lignes sont mis en cache dès l'installation. Hors ligne, une page jamais ouverte mène à la page « Pas de connexion ». Les signalements de prix, de correction et les confirmations faits sans réseau sont gardés sur le téléphone (localStorage), puis envoyés dans l'ordre au retour du réseau, à l'ouverture de l'app ou au retour sur l'onglet. Un bandeau en bas de l'écran dit qu'on est hors ligne et combien de signalements attendent. Si la session a expiré, la file attend la reconnexion. Un signalement refusé à l'envoi (par exemple un prix payé il y a plus de 2 heures, voir F7) est retiré de la file et le bandeau le dit. Le dernier pseudo connecté est gardé sur le téléphone pour pouvoir signaler hors ligne.
+
 ### F10 — Partage
 
 - Bouton « Partager » : lien vers l'itinéraire (départ, destination, choix), avec aperçu lisible sur WhatsApp (titre, image de la carte).
