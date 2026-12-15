@@ -83,6 +83,7 @@ export default function Results({ from, to, at }: { from: Endpoint; to: Endpoint
               </p>
             )}
           </div>
+          {state.data.a_pied && <WalkCard walk={state.data.a_pied} />}
           {state.data.taxi && <TaxiCard taxi={state.data.taxi} />}
           <MapView
             points={[
@@ -95,6 +96,7 @@ export default function Results({ from, to, at }: { from: Endpoint; to: Endpoint
 
       {state.status === "ok" && state.data.itineraires.length > 0 && (
         <>
+          {state.data.a_pied && walkFirst(state.data) && <WalkCard walk={state.data.a_pied} />}
           <ol className="flex flex-col gap-3">
             {state.data.itineraires.map((it, i) => (
               <li key={i}>
@@ -106,6 +108,7 @@ export default function Results({ from, to, at }: { from: Endpoint; to: Endpoint
               </li>
             ))}
           </ol>
+          {state.data.a_pied && !walkFirst(state.data) && <WalkCard walk={state.data.a_pied} />}
           {state.data.taxi && <TaxiCard taxi={state.data.taxi} />}
           <p className="text-xs leading-relaxed text-stone-500">
             Temps et attentes estimés : un seul témoignage d&apos;usager sur le corridor Grand-Bassam ↔ Treichville, par
@@ -118,11 +121,27 @@ export default function Results({ from, to, at }: { from: Endpoint; to: Endpoint
   );
 }
 
-/** Le trajet entier en taxi compteur : plus direct, plus cher, prix à négocier (H22). */
+/** À pied en premier s'il va au moins aussi vite que le meilleur itinéraire (H24). */
+function walkFirst(data: ItinerariesResponse): boolean {
+  return !!data.a_pied && data.a_pied.duree_s <= Math.min(...data.itineraires.map((it) => it.duree_s));
+}
+
+/** Le trajet entier à pied, quand c'est tout près (H24). */
+function WalkCard({ walk }: { walk: { distance_m: number; duree_s: number } }) {
+  return (
+    <div className="rounded-2xl border border-sky-200 bg-sky-50 p-4">
+      <p className="font-medium text-sky-900">🚶 À pied : {minutes(walk.duree_s)}</p>
+      <p className="mt-1 text-sm text-stone-700">Environ {meters(walk.distance_m)} · gratuit</p>
+    </div>
+  );
+}
+
+/** Le trajet entier en course : taxi compteur (prix à négocier, H22) ou woro-woro dans Bassam (H23). */
 function TaxiCard({ taxi }: { taxi: TaxiOption }) {
+  const isTaxi = taxi.prix_a_negocier;
   return (
     <div className="rounded-2xl border border-violet-200 bg-violet-50 p-4">
-      <p className="font-medium text-violet-900">🚕 Tout le trajet en taxi compteur</p>
+      <p className="font-medium text-violet-900">🚕 Tout le trajet en {isTaxi ? "taxi compteur" : "woro-woro de Bassam"}</p>
       <p className="mt-1 text-sm text-stone-700">
         Environ {minutes(taxi.duree_s)} hors embouteillages, {meters(taxi.distance_m)} par la route
       </p>
@@ -130,7 +149,7 @@ function TaxiCard({ taxi }: { taxi: TaxiOption }) {
         <strong className="font-semibold text-stone-900">
           {fcfa(taxi.prix_fcfa[0])} à {fcfa(taxi.prix_fcfa[1])} FCFA
         </strong>{" "}
-        · à négocier · prix indicatif selon la distance
+        {isTaxi ? "· à négocier · prix indicatif selon la distance" : "· prix indicatif"}
       </p>
     </div>
   );
@@ -157,7 +176,7 @@ function Summary({ itinerary: it, onOpen }: { itinerary: Itinerary; onOpen: () =
             <span
               className={`rounded-lg px-2 py-0.5 font-medium ${s.type === "course" ? "bg-violet-100 text-violet-800" : s.vehicule === "gbaka" ? "bg-orange-100 text-orange-800" : "bg-green-100 text-green-800"}`}
             >
-              {s.type === "course" ? "Taxi" : `${vehicle(s.vehicule)} ${shortLine(s.ligne)}`}
+              {s.type === "course" ? vehicle(s.vehicule) : `${vehicle(s.vehicule)} ${shortLine(s.ligne)}`}
             </span>
           </span>
         ))}

@@ -39,6 +39,11 @@ TAXI_ROAD = 1.3  # distance par la route / à vol d'oiseau (Hypothèse)
 # exemple (H22) : prix doublé quand une seule des deux extrémités est dans ce rectangle, qui approche Yopougon.
 YOPOUGON = ((5.31, 5.40), (-4.13, -4.045))  # (lat min, lat max), (lon min, lon max)
 TAXI_YOPOUGON = 2.0
+# Grand-Bassam (commune hors du District d'Abidjan) : pas de taxi compteur, seulement des woro-woro 4 places
+# qui restent dans la ville, 100 à 300 FCFA (terrain-corridor.md). Cadre approximatif de la ville (H23).
+BASSAM = ((5.15, 5.27), (-3.83, -3.65))
+WORO_BASSAM_FCFA = (100, 300)
+WALK_ALONE_M = 1500  # à vol d'oiseau : au-delà (≈ 2 km et 26 min par la route), on ne propose plus d'y aller à pied (H24)
 
 # Attente (min, max) en minutes avant d'avoir une place, par tranche horaire (RG06) et par sens.
 # Un seul témoignage, sur le corridor Grand-Bassam <-> Treichville (H18). None = pas d'information.
@@ -104,6 +109,23 @@ def woro_s(meters):
 def in_yopougon(pos):
     (lat0, lat1), (lon0, lon1) = YOPOUGON
     return lat0 <= pos[0] <= lat1 and lon0 <= pos[1] <= lon1
+
+
+def in_bassam(pos):
+    (lat0, lat1), (lon0, lon1) = BASSAM
+    return lat0 <= pos[0] <= lat1 and lon0 <= pos[1] <= lon1
+
+
+def course(a, b, meters):
+    """Une course de `a` à `b` (lat, lon) sur `meters` par la route : woro-woro dans Bassam, taxi compteur
+    ailleurs ; None au départ de Bassam vers l'extérieur (pas de taxi compteur à Bassam)."""
+    if in_bassam(a):
+        if not in_bassam(b):
+            return None
+        return {"vehicule": "woro_bassam", "distance_m": round(meters), "duree_s": woro_s(meters), "estimee": True,
+                "prix_fcfa": list(WORO_BASSAM_FCFA), "prix_a_negocier": False}
+    return {"vehicule": "woro_woro_intercommunal", "distance_m": round(meters), "duree_s": woro_s(meters),
+            "estimee": True, "prix_fcfa": list(taxi_price(a, b)), "prix_a_negocier": True}
 
 
 def taxi_price(a, b):
@@ -299,7 +321,7 @@ class Network:
             far = []
             for s, ride in ridden.items():
                 d = distance_m(self.stops[s].pos, destination)
-                if ACCESS_M < d <= WORO_RANGE_M:
+                if ACCESS_M < d <= WORO_RANGE_M and course(self.stops[s].pos, destination, d) is not None:
                     far.append((ride[0] + woro_s(d), s, d))
             if far:
                 arrival, stop, d = min(far)
@@ -362,19 +384,24 @@ class Network:
                 "distance_m": round(meters), "duree_s": walk_s(meters)}
 
     def _woro(self, frm, meters, destination):
-        return {"type": "course", "vehicule": "woro_woro_intercommunal", "de": self._stop(frm), "vers": None,
-                "distance_m": round(meters), "duree_s": woro_s(meters), "estimee": True,
-                "prix_fcfa": list(taxi_price(frm.pos, destination)), "prix_a_negocier": True}
+        return {"type": "course", "de": self._stop(frm), "vers": None, **course(frm.pos, destination, meters)}
 
     @staticmethod
     def taxi(origin, destination):
-        """Le trajet entier en taxi compteur, ou None si l'on peut y aller à pied (H22)."""
+        """Le trajet entier en course (taxi compteur, ou woro-woro dans Bassam), ou None si c'est tout près
+        ou s'il n'y en a pas au départ (H22, H23)."""
         d = distance_m(origin, destination)
         if d <= ACCESS_M:
             return None
-        return {"vehicule": "woro_woro_intercommunal", "distance_m": round(d * TAXI_ROAD),
-                "duree_s": woro_s(d * TAXI_ROAD), "estimee": True,
-                "prix_fcfa": list(taxi_price(origin, destination)), "prix_a_negocier": True}
+        return course(origin, destination, d * TAXI_ROAD)
+
+    @staticmethod
+    def walk(origin, destination):
+        """Le trajet entier à pied, s'il n'est pas trop long (H24)."""
+        d = distance_m(origin, destination)
+        if d > WALK_ALONE_M:
+            return None
+        return {"distance_m": round(d * TAXI_ROAD), "duree_s": walk_s(d * TAXI_ROAD)}
 
     @staticmethod
     def _itinerary(depart_s, duration, transfers, steps):

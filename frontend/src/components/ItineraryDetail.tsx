@@ -148,12 +148,14 @@ function StepRow({ step: s, from, to, last }: { step: Step; from: Endpoint; to: 
     color = COLORS.course;
     body = (
       <>
-        <p className="font-medium">Taxi compteur jusqu&apos;à {to.nom}</p>
+        <p className="font-medium">
+          {vehicle(s.vehicule)} jusqu&apos;à {to.nom}
+        </p>
         <p className="text-sm text-stone-700">
           {meters(s.distance_m)}, environ {minutes(s.duree_s)}
         </p>
         <p className="text-sm text-stone-600">
-          {fcfa(s.prix_fcfa[0])} à {fcfa(s.prix_fcfa[1])} FCFA{s.prix_a_negocier ? " · à négocier" : ""} · prix indicatif selon la distance
+          {fcfa(s.prix_fcfa[0])} à {fcfa(s.prix_fcfa[1])} FCFA{s.prix_a_negocier ? " · à négocier · prix indicatif selon la distance" : " · prix indicatif"}
         </p>
       </>
     );

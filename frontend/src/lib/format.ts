@@ -30,6 +30,7 @@ const VEHICLES: Record<string, string> = {
   voiture_6_places: "Woro-woro",
   woro_woro_intercommunal: "Taxi compteur",
   woro_communal: "Woro-woro communal",
+  woro_bassam: "Woro-woro de Bassam",
   autre: "Transport",
 };
 

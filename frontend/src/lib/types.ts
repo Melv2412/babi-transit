@@ -77,8 +77,10 @@ export interface ItinerariesResponse {
   version: number;
   avertissement: string;
   itineraires: Itinerary[];
-  /** Le trajet entier en taxi compteur (woro-woro intercommunal), null si l'on peut y aller à pied. */
+  /** Le trajet entier en course : taxi compteur, ou woro-woro dans Grand-Bassam (H22, H23). */
   taxi?: TaxiOption | null;
+  /** Le trajet entier à pied, s'il fait moins de 1,5 km à vol d'oiseau (H24). */
+  a_pied?: { distance_m: number; duree_s: number } | null;
 }
 
 export interface TaxiOption {

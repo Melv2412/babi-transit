@@ -89,6 +89,8 @@ Intervalles non précisés : 5 h 30 à 6 h, 11 h 30 à 12 h, 16 h à 17 h, 19 h 
 
 Note : Treichville n'a pas de woro-woro communal ; on n'y trouve que des intercommunaux, qui y font aussi les courses dans la commune. Les communes qui en ont sont à vérifier une par une (H16).
 
+Grand-Bassam est une commune à part entière, hors du District autonome d'Abidjan : une ville d'une seule commune. Ses woro-woro 4 places sont donc ses woro-woro communaux. Il n'y a pas de taxi compteur à Bassam (usager, déc. 2026) : une course qui part de Bassam y reste et coûte 100 à 300 FCFA (H23).
+
 Prix du taxi compteur estimés par l'usager (déc. 2026) : Treichville → Plateau ≈ 2 000 FCFA ; Treichville → Cocody ≈ 3 000 FCFA ; Treichville → Grand-Bassam ou Yopougon → Cocody : 6 000 à 8 500 FCFA. Yopougon → Cocody est plus court à vol d'oiseau que Treichville → Grand-Bassam pour le même prix : Yopougon serait plus cher (H22).
 
 Les woro-woro de Bassam restent dans leur commune, sans gare, et vont où le client le demande. Les 2 lignes de woro-woro de Grand-Bassam du GTFS sont donc dépassées (d'après l'usager).

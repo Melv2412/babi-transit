@@ -50,6 +50,9 @@ def itineraries(request):
     if net is None:
         return Response({"erreurs": {"donnees": "aucune version importée"}}, status=503)
     results = net.route(origin, destination, at)
+    walk = net.walk(origin, destination)
+    if walk:  # à pied plus vite : un véhicule n'apporte rien (H24)
+        results = [r for r in results if r["duree_s"] < walk["duree_s"]]
     prix_itineraires(results)
     return Response({
         "version": version.numero,
@@ -58,4 +61,5 @@ def itineraries(request):
                           "celui du GTFS 2023 (duree_source « gtfs ») : fixe à toute heure, il ignore les embouteillages."),
         "itineraires": results,
         "taxi": net.taxi(origin, destination),
+        "a_pied": walk,
     })

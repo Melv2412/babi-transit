@@ -200,6 +200,41 @@ class FinalCourse(SimpleTestCase):
         self.assertEqual(self.net.route((LAT, -3.80), (LAT, -3.93), 5 * H), [])
 
 
+class Bassam(SimpleTestCase):
+    """Pas de taxi compteur à Grand-Bassam : seulement des woro-woro de 100 à 300 FCFA dans la ville (H23)."""
+    GARE, PLAGE, TREICHVILLE = (5.205, -3.745), (5.197, -3.720), (5.300, -4.010)
+
+    def test_inside_bassam(self):
+        course = Network.taxi(self.GARE, self.PLAGE)
+        self.assertEqual(course["vehicule"], "woro_bassam")
+        self.assertEqual(course["prix_fcfa"], [100, 300])
+        self.assertFalse(course["prix_a_negocier"])
+
+    def test_no_course_leaving_bassam(self):
+        self.assertIsNone(Network.taxi(self.GARE, self.TREICHVILLE))
+
+    def test_taxi_to_bassam(self):
+        self.assertEqual(Network.taxi(self.TREICHVILLE, self.GARE)["vehicule"], "woro_woro_intercommunal")
+
+    def test_final_course_in_bassam(self):
+        stops = [Stop(1, "Abidjan", 5.30, -3.90), Stop(2, "Gare", 5.205, -3.745)]
+        net = Network(stops, [Pattern(10, "gbaka", "gbaka", "Gare", [1, 2], [0, 1800])])
+        [it] = net.route((5.30, -3.90), (5.205, -3.735), 5 * H)
+        course = it["etapes"][-1]
+        self.assertEqual((course["type"], course["vehicule"]), ("course", "woro_bassam"))
+        self.assertEqual(course["prix_fcfa"], [100, 300])
+
+
+class Walk(SimpleTestCase):
+    def test_short_trip(self):
+        walk = Network.walk((LAT, -3.80), (LAT, -3.81))  # ≈ 1,1 km à vol d'oiseau
+        self.assertAlmostEqual(walk["distance_m"], 1107 * engine.TAXI_ROAD, delta=10)
+        self.assertEqual(walk["duree_s"], engine.walk_s(walk["distance_m"]))
+
+    def test_too_far(self):
+        self.assertIsNone(Network.walk((LAT, -3.80), (LAT, -3.82)))
+
+
 class Hop(SimpleTestCase):
     @staticmethod
     def ride(seconds):
@@ -301,3 +336,17 @@ class Api(TestCase):
         self.assertTrue(it["duree_trajet_sans_information"])
         wait = next(s for s in it["etapes"] if s["type"] == "attente")
         self.assertEqual(wait["duree_s"], engine.WAIT_UNKNOWN_MIN * 60)
+
+
+    @mock.patch.object(loader, "LIGNES_TEMOIGNAGE", {"gbaka ok"})
+    def test_walking_beats_vehicle(self):
+        """A et B à 1,1 km : à pied (≈ 18 min) va plus vite que l'attente plus le gbaka, qui disparaît (H24)."""
+        make_dataset()
+        body = self.client.get(self.url, {"from": "5.3,-3.8", "to": "5.3,-3.81", "at": "05:00"}).json()
+        self.assertIsNotNone(body["a_pied"])
+        self.assertTrue(all(it["duree_s"] < body["a_pied"]["duree_s"] for it in body["itineraires"]))
+
+    def test_no_walk_when_far(self):
+        make_dataset()
+        body = self.client.get(self.url, {"from": "5.3,-3.8", "to": "5.3,-3.9", "at": "05:00"}).json()
+        self.assertIsNone(body["a_pied"])
