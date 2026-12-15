@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { logout, useSession } from "@/lib/session";
+import MyFares from "./MyFares";
 
 export default function Account() {
   const user = useSession();
@@ -29,6 +30,7 @@ export default function Account() {
         <Row label="Email" value={user.email} />
         <Row label="Inscrit depuis le" value={since} />
       </dl>
+      <MyFares />
       <button
         type="button"
         disabled={busy}

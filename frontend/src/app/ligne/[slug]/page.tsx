@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import LineFareReport from "@/components/LineFareReport";
 import LineMap from "@/components/LineMap";
 import { lineName, range, vehicle } from "@/lib/format";
 import { backend } from "@/lib/server";
@@ -56,6 +57,8 @@ export default async function Page({ params }: PageProps<"/ligne/[slug]">) {
       {r.sens.map((s) => (
         <DirectionBlock key={s.direction} sens={s} />
       ))}
+
+      <LineFareReport ligne={r.id} nom={lineName(r.nom)} type={r.type} sens={r.sens} />
 
       <p className="text-xs leading-relaxed text-stone-500">
         {r.tranches_source} Sans information pour une tranche, le temps indiqué est celui du GTFS Abidjan 2023 (CC BY-NC

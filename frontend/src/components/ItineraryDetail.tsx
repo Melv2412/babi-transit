@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import dynamic from "next/dynamic";
+import FareReport from "./FareReport";
 import type { MapLine, MapPoint } from "./MapView";
 import { fcfa, lineName, meters, minutes, range, vehicle } from "@/lib/format";
 import type { Endpoint, Itinerary, Step } from "@/lib/types";
@@ -126,6 +127,16 @@ function StepRow({ step: s, from, to, last }: { step: Step; from: Endpoint; to: 
             : `environ ${minutes(s.duree_s)} (GTFS 2023, sans information pour cette heure)`}
           {" · "}Prix inconnu
         </p>
+        <div className="mt-2">
+          <FareReport
+            target={{
+              ligne: s.ligne_id,
+              depuis: s.montee.id,
+              vers: s.descente.id,
+              libelle: `${lineName(s.ligne)} · ${s.montee.nom} → ${s.descente.nom}`,
+            }}
+          />
+        </div>
       </>
     );
   } else {

@@ -1,0 +1,138 @@
+"""Règles des prix signalés : RG02, RG03, RG04, RG05, RG12, RG13 et l'estimation du §8.3.
+
+Seul le classement à l'arrivée (valide ou à vérifier) est enregistré. Le prix affiché, son statut et la
+confirmation d'un prix aberrant se recalculent à chaque lecture à partir des signalements : une
+suppression (RG13) ou une décision de l'administrateur s'applique donc tout de suite.
+"""
+from dataclasses import dataclass
+from datetime import timedelta
+from statistics import median
+
+from django.utils import timezone
+
+from .models import FareReport
+
+S = FareReport.Statut
+
+MIN_FCFA, MAX_FCFA = 50, 5000  # RG02
+FENETRE = timedelta(days=60)  # RG03, RG04, §8.3
+CONFIRMATION_CONTRIBUTEURS = 3  # RG03
+TOLERANCE_ABERRANT = 0.25  # RG04 : ±25 % de la valeur signalée
+CONFIRMATIONS_ABERRANT = 2  # RG04 : deux autres signalements
+ABERRANTS_AVANT_ADMIN = 5  # RG04 : au-delà, l'administrateur tranche
+UN_PAR_TRONCON = timedelta(hours=1)  # RG05
+MAX_PAR_JOUR = 30  # RG05
+DELAI_SUPPRESSION = timedelta(hours=1)  # RG13
+PAIEMENT_MAX_PASSE = timedelta(hours=2)  # F7 : heure modifiable dans les 2 dernières heures
+PAIEMENT_MAX_FUTUR = timedelta(minutes=5)  # tolérance d'horloge du téléphone
+
+COMPTES = (S.VALIDE, S.A_VERIFIER)  # ni supprimés (RG13) ni rejetés
+
+
+@dataclass(frozen=True)
+class Troncon:
+    ligne: str
+    depuis: str = ""
+    vers: str = ""
+
+    def filtre(self):
+        return {"ligne_gtfs_id": self.ligne, "depuis_gtfs_stop_id": self.depuis, "vers_gtfs_stop_id": self.vers}
+
+
+def quantile(valeurs, q):
+    """Quantile par interpolation linéaire, sur des valeurs triées."""
+    if len(valeurs) == 1:
+        return float(valeurs[0])
+    pos = (len(valeurs) - 1) * q
+    bas = int(pos)
+    haut = min(bas + 1, len(valeurs) - 1)
+    return valeurs[bas] + (valeurs[haut] - valeurs[bas]) * (pos - bas)
+
+
+def _contributeurs_valides(user_ids):
+    """Parmi ces contributeurs, ceux qui ont au moins un signalement valide (RG04, confirmateurs)."""
+    return set(FareReport.objects.filter(user_id__in=user_ids, statut=S.VALIDE)
+               .values_list("user_id", flat=True).distinct())
+
+
+def _cluster_confirme(aberrants):
+    """Le prix aberrant le plus récent confirmé selon RG04 : (signalements du groupe, début) ou None."""
+    if not aberrants or len(aberrants) > ABERRANTS_AVANT_ADMIN:
+        return None
+    eligibles = _contributeurs_valides({r.user_id for r in aberrants if r.user_id})
+    for initial in sorted(aberrants, key=lambda r: r.paye_le, reverse=True):
+        ecart = initial.montant_fcfa * TOLERANCE_ABERRANT
+        confirmations = {}
+        for r in aberrants:
+            if (r.paye_le >= initial.paye_le and r.user_id and r.user_id != initial.user_id
+                    and r.user_id in eligibles and abs(r.montant_fcfa - initial.montant_fcfa) <= ecart):
+                confirmations.setdefault(r.user_id, r)
+        if len(confirmations) >= CONFIRMATIONS_ABERRANT:
+            return [initial, *confirmations.values()], initial.paye_le
+    return None
+
+
+def estimation(troncon, maintenant=None, vehicule=""):
+    """Prix d'un tronçon (§8.3). Statuts : inconnu, en_verification, non_confirme, confirme."""
+    maintenant = maintenant or timezone.now()
+    rows = list(FareReport.objects.filter(**troncon.filtre(), statut__in=COMPTES,
+                                          paye_le__gte=maintenant - FENETRE).order_by("paye_le"))
+    valides = [r for r in rows if r.statut == S.VALIDE]
+    aberrants = [r for r in rows if r.statut == S.A_VERIFIER]
+    cluster = _cluster_confirme(aberrants)
+    if cluster:
+        groupe, debut = cluster
+        retenus = groupe + [r for r in valides if r.paye_le >= debut]
+        statut = "confirme"  # exception de RG04
+    else:
+        retenus = valides
+        nb = len({r.user_id or f"r{r.pk}" for r in valides})
+        statut = "confirme" if nb >= CONFIRMATION_CONTRIBUTEURS else "non_confirme"
+    if not retenus:
+        statut = "en_verification" if aberrants else "inconnu"
+        return {"statut": statut, "mediane": None, "p25": None, "p75": None, "prix_mis_en_avant": None,
+                "nb_signalements": 0, "nb_contributeurs": 0, "dernier_le": None}
+    montants = sorted(r.montant_fcfa for r in retenus)
+    med, p25 = round(median(montants)), round(quantile(montants, 0.25))
+    return {
+        "statut": statut,
+        "mediane": med,
+        "p25": p25,
+        "p75": round(quantile(montants, 0.75)),
+        # Course intercommunale : le seuil (25e centile) plutôt que la médiane (§8.3).
+        "prix_mis_en_avant": p25 if vehicule == "woro_woro_intercommunal" else med,
+        "nb_signalements": len(retenus),
+        "nb_contributeurs": len({r.user_id or f"r{r.pk}" for r in retenus}),
+        "dernier_le": max(r.paye_le for r in retenus),
+    }
+
+
+def reference(troncon, maintenant):
+    """Médiane qui sert à juger un nouveau signalement (RG04) : celle du tronçon, sinon celle de la ligne
+    sur ses autres tronçons, sinon aucune (seules les bornes de RG02 s'appliquent)."""
+    med = estimation(troncon, maintenant)["mediane"]
+    if med is not None:
+        return med
+    autres = list(FareReport.objects.filter(ligne_gtfs_id=troncon.ligne, statut=S.VALIDE,
+                                            paye_le__gte=maintenant - FENETRE)
+                  .exclude(**{k: v for k, v in troncon.filtre().items() if k != "ligne_gtfs_id"})
+                  .values_list("montant_fcfa", flat=True))
+    return round(median(autres)) if autres else None
+
+
+def est_aberrant(montant, ref):
+    return ref is not None and (montant > 2 * ref or montant < ref / 2)
+
+
+def refus_limites(user, troncon, maintenant):
+    """Message de refus selon RG05, ou None. Les signalements supprimés ne comptent pas (RG13)."""
+    a_moi = FareReport.objects.filter(user=user).exclude(statut=S.SUPPRIME)
+    if a_moi.filter(**troncon.filtre(), cree_le__gt=maintenant - UN_PAR_TRONCON).exists():
+        return "Tu as déjà signalé un prix pour ce trajet il y a moins d'une heure."
+    if a_moi.filter(cree_le__gt=maintenant - timedelta(days=1)).count() >= MAX_PAR_JOUR:
+        return f"Tu as atteint la limite de {MAX_PAR_JOUR} signalements en 24 heures. Merci pour ton aide !"
+    return None
+
+
+def supprimable_jusqu_a(report):
+    return report.cree_le + DELAI_SUPPRESSION

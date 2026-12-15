@@ -326,8 +326,9 @@ Règles : RG11, RG14 et RG15. La mise en ligne se fait sur le dépôt public du 
 | POST | `/api/auth/refresh/` | Public | Nouvelle paire de jetons ; l'ancien jeton de rafraîchissement est révoqué |
 | POST | `/api/auth/logout/` | Public | Révoque le jeton de rafraîchissement |
 | GET | `/api/auth/me/` | Contributeur | Profil : pseudo, email, date d'inscription |
-| GET | `/api/fares/?route=&from=&to=` | Public | Prix médian (seuil pour une course intercommunale) et fourchette |
-| POST | `/api/fares/` | Contributeur | Signaler un prix |
+| GET | `/api/fares/?ligne=&depuis=&vers=` | Public | Prix médian (seuil pour une course intercommunale), fourchette P25–P75 et statut (RG03). Identifiants de ligne et d'arrêts de l'API ; `depuis`/`vers` absents pour une voiture 6 places |
+| POST | `/api/fares/` | Contributeur | Signaler un prix : `ligne`, `depuis`, `vers`, `montant_fcfa`, `paye_le` (ISO 8601, 2 dernières heures) |
+| GET | `/api/fares/mine/` | Contributeur | Ses signalements des 30 derniers jours |
 | DELETE | `/api/fares/{id}/` | Contributeur | Supprimer son signalement, pendant 1 h (RG13) |
 | POST | `/api/waits/` | Contributeur | Signaler un temps d'attente |
 | POST | `/api/durations/` | Contributeur | Signaler une durée de trajet |
@@ -385,8 +386,8 @@ score = 0,55 × similarité_texte
 - Pour un tronçon, toutes heures confondues : signalements valides (RG12, non supprimés selon RG13) des 60 derniers jours.
 - Prix affiché = **médiane** ; fourchette = 25e et 75e centiles (Hypothèse de conception). Pour une course intercommunale, le prix mis en avant est le seuil (25e centile) au lieu de la médiane.
 - Statut : « non confirmé » tant qu'il n'y a pas 3 signalements de 3 contributeurs différents sur 60 jours ; « confirmé » ensuite (RG03) ; un prix aberrant confirmé selon RG04 passe aussi à « confirmé » (exception).
-- Détection d'anomalie (RG04) : signalement > 2 × médiane ou < ½ médiane, ou en dehors de [Q1 − 1,5 × écart interquartile ; Q3 + 1,5 × écart interquartile] → « à vérifier ».
-- Les signalements récents pèsent davantage (Hypothèse : demi-vie de 30 jours).
+- Détection d'anomalie (RG04) : signalement > 2 × médiane ou < ½ médiane, → « à vérifier ». Le filtre par écart interquartile n'est pas appliqué : avec des prix par paliers de 50 FCFA, l'écart interquartile vaut souvent 0 et écarterait des prix justes ; la règle RG04 (× 2 / ½) suffit.
+- Les signalements récents pèsent davantage (Hypothèse : demi-vie de 30 jours). Pas encore appliqué : la médiane porte sur les 60 derniers jours, sans pondération.
 - V2 : modèle de prédiction (attente et durée) selon la ligne, l'heure, le jour et la météo.
 
 ---

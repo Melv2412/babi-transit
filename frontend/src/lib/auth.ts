@@ -59,19 +59,9 @@ export async function refreshToken(): Promise<string | undefined> {
   return (await cookies()).get(REFRESH)?.value;
 }
 
-/** Le contributeur connecté, en renouvelant les jetons si l'accès a expiré ; null sinon. */
-export async function currentUser(request: NextRequest): Promise<User | null> {
-  const store = await cookies();
-  const access = store.get(ACCESS)?.value;
-  if (access) {
-    const res = await fetch(`${BACKEND_URL}/api/auth/me/`, {
-      headers: { Authorization: `Bearer ${access}` },
-      cache: "no-store",
-    });
-    if (res.ok) return (await res.json()) as User;
-    if (res.status !== 401) throw new Error(`API /api/auth/me/ : ${res.status}`);
-  }
-  const refresh = store.get(REFRESH)?.value;
+/** Renouvelle les jetons avec le cookie de rafraîchissement ; null si la session est finie. */
+async function renew(request: NextRequest): Promise<Tokens | null> {
+  const refresh = (await cookies()).get(REFRESH)?.value;
   if (!refresh) return null;
   const res = await django("/api/auth/refresh/", { refresh }, request);
   if (!res.ok) {
@@ -80,5 +70,33 @@ export async function currentUser(request: NextRequest): Promise<User | null> {
   }
   const t = (await res.json()) as Tokens;
   await saveSession(request, t);
-  return t.user;
+  return t;
+}
+
+/**
+ * Appel à Django au nom du contributeur connecté. Si le jeton d'accès manque ou a expiré, la session est
+ * renouvelée une fois. null : pas (ou plus) de session.
+ */
+export async function asUser(request: NextRequest, path: string, init: RequestInit = {}): Promise<Response | null> {
+  const call = (access: string) =>
+    fetch(`${BACKEND_URL}${path}`, {
+      ...init,
+      headers: { ...init.headers, Authorization: `Bearer ${access}` },
+      cache: "no-store",
+    });
+  const access = (await cookies()).get(ACCESS)?.value;
+  if (access) {
+    const res = await call(access);
+    if (res.status !== 401) return res;
+  }
+  const t = await renew(request);
+  return t ? call(t.access) : null;
+}
+
+/** Le contributeur connecté, en renouvelant les jetons si l'accès a expiré ; null sinon. */
+export async function currentUser(request: NextRequest): Promise<User | null> {
+  const res = await asUser(request, "/api/auth/me/");
+  if (!res) return null;
+  if (!res.ok) throw new Error(`API /api/auth/me/ : ${res.status}`);
+  return (await res.json()) as User;
 }

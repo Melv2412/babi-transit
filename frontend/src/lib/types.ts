@@ -133,3 +133,34 @@ export interface User {
   email: string;
   inscrit_le: string;
 }
+
+/** Prix d'un tronçon, calculé à partir des signalements (cahier §8.3, RG03, RG04). */
+export interface FareEstimate {
+  statut: "inconnu" | "en_verification" | "non_confirme" | "confirme";
+  mediane: number | null;
+  p25: number | null;
+  p75: number | null;
+  prix_mis_en_avant: number | null;
+  nb_signalements: number;
+  nb_contributeurs: number;
+  dernier_le: string | null;
+}
+
+/** Le tronçon visé par un signalement : identifiants de l'API ; sans arrêts pour une voiture 6 places. */
+export interface FareTarget {
+  ligne: number;
+  depuis?: number;
+  vers?: number;
+  libelle: string;
+}
+
+/** Un signalement de prix du contributeur connecté. */
+export interface MyFare {
+  id: number;
+  libelle: string;
+  montant_fcfa: number;
+  paye_le: string;
+  cree_le: string;
+  statut: "valide" | "a_verifier" | "rejete" | "supprime";
+  supprimable_jusqu_a: string;
+}
