@@ -1,3 +1,4 @@
+import Logo from "@/components/Logo";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -31,9 +32,7 @@ export default async function Page({ params }: PageProps<"/ligne/[slug]">) {
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 px-4 py-4">
       <nav className="flex justify-between text-sm">
-        <Link href="/" className="text-orange-700">
-          ← Accueil
-        </Link>
+        <Logo size="sm" />
         <Link href="/lignes" className="text-orange-700">
           Toutes les lignes
         </Link>

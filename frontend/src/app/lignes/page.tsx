@@ -1,3 +1,4 @@
+import Logo from "@/components/Logo";
 import type { Metadata } from "next";
 import Link from "next/link";
 import Corrections from "@/components/Corrections";
@@ -22,9 +23,7 @@ export default async function Page() {
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 px-4 py-4">
       <nav className="text-sm">
-        <Link href="/" className="text-orange-700">
-          ← Accueil
-        </Link>
+        <Logo size="sm" />
       </nav>
       <h1 className="text-2xl font-bold">Toutes les lignes</h1>
       {groups.map((g) => (
