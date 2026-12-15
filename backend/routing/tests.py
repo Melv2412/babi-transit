@@ -32,20 +32,20 @@ class DirectTrip(SimpleTestCase):
         self.net = Network(stops, [line])
 
     def test_direct(self):
-        [it] = self.net.route((LAT, -3.80), (LAT, -3.90), 5 * H)
+        [it] = self.net.route((LAT, -3.80), (LAT, -3.90), 4 * H + 40 * 60)
         self.assertEqual(it["correspondances"], 0)
         self.assertEqual(kinds(it), ["attente", "vehicule"])  # marches de 0 m retirées
         ride = it["etapes"][1]
         self.assertEqual((ride["montee"]["nom"], ride["descente"]["nom"]), ("A", "C"))
         self.assertEqual([s["nom"] for s in ride["arrets"]], ["A", "B", "C"])
-        # 05:00, vers l'ouest : attente 5 à 10 min, on compte le milieu (7 min 30).
+        # 04:40, vers l'ouest : attente 5 à 10 min, on compte le milieu (7 min 30).
         self.assertEqual(it["etapes"][0]["fourchette_min"], [5, 10])
-        # Montée à 05:07:30, route libre : 20 min du GTFS × 1 à 1,4, on compte 1,2 (24 min).
+        # Montée à 04:47:30, route libre jusqu'à 5 h 30 : 20 min du GTFS × 1 à 1,4, on compte 1,2 (24 min).
         self.assertEqual(ride["duree_source"], "temoignage")
         self.assertEqual(ride["fourchette_duree_min"], [20, 28])
         self.assertEqual(ride["duree_s"], 1440)
         self.assertEqual(it["duree_s"], 450 + 1440)
-        self.assertEqual((it["depart"], it["arrivee"]), ("05:00", "05:31"))
+        self.assertEqual((it["depart"], it["arrivee"]), ("04:40", "05:11"))
         self.assertFalse(it["duree_trajet_sans_information"])
 
     def test_wait_and_duration_depend_on_time_slot(self):
@@ -108,16 +108,55 @@ class Direction(SimpleTestCase):
         stops, west = west_line()
         east = Pattern(10, "gbaka A-C", "gbaka", "A", [3, 2, 1], [0, 600, 1200])
         net = Network(stops, [west, east])
-        # 13:00 : vers l'ouest, attente 5 à 30 min et route libre ;
+        # 12:00 : vers l'ouest, attente 5 à 30 min et route libre ;
         # vers l'est, attente inconnue (valeur arbitraire, signalée) et « au moins 1 h 30 » (× 2,7).
-        [to_west] = net.route((LAT, -3.80), (LAT, -3.90), 13 * H)
-        [to_east] = net.route((LAT, -3.90), (LAT, -3.80), 13 * H)
+        [to_west] = net.route((LAT, -3.80), (LAT, -3.90), 12 * H)
+        [to_east] = net.route((LAT, -3.90), (LAT, -3.80), 12 * H)
         self.assertEqual(to_west["etapes"][0]["fourchette_min"], [5, 30])
         self.assertFalse(to_west["attente_sans_information"])
         self.assertEqual(to_west["etapes"][1]["duree_s"], 1440)
         self.assertIsNone(to_east["etapes"][0]["fourchette_min"])
         self.assertTrue(to_east["attente_sans_information"])
         self.assertEqual(to_east["duree_s"], engine.WAIT_UNKNOWN_MIN * 60 + 3240)
+
+
+class SlotCrossing(SimpleTestCase):
+    """Le facteur de durée vaut pour la partie du trajet roulée dans la tranche, pas pour tout le trajet."""
+
+    def east_line(self, times=(0, 1800, 3600)):
+        stops = [Stop(1, "A", LAT, -3.90), Stop(2, "B", LAT, -3.85), Stop(3, "C", LAT, -3.80)]
+        return stops, Pattern(20, "gbaka A-C", "gbaka", "C", [1, 2, 3], list(times))
+
+    def test_ride_crosses_slot(self):
+        # Montée à 13 h 30 vers l'est, 60 min de GTFS : 30 min à × 2,7 (11 min 7 s de GTFS),
+        # puis les 48 min 53 s restantes en route libre à × 1,2 (58 min 40 s).
+        self.assertEqual(engine.ride_s(13 * H + 1800, 3600, "est"), 1800 + 3520)
+        # Au moins (× 2,7 puis × 1,0) ; pas de maximum, la tranche de 12 h à 14 h dit « au moins ».
+        self.assertEqual(engine.ride_range(13 * H + 1800, 3600, "est"), (1800 + 2933, None))
+
+    def test_leaving_later_never_arrives_earlier(self):
+        for heading in ("est", "ouest"):
+            arrivals = [t + engine.ride_s(t, 3600, heading) for t in range(0, 48 * H, 300)]
+            self.assertEqual(arrivals, sorted(arrivals), heading)
+
+    def test_no_gain_from_getting_off_and_on(self):
+        """Trajet vers Bassam à 13 h : descendre à mi-chemin et remonter après 14 h (dans un autre véhicule)
+        ne doit pas battre le trajet direct, qui finit lui aussi en route libre."""
+        stops, gbaka = self.east_line()
+        woro = Pattern(21, "woro B-C", "woro_communal", "C", [2, 3], [0, 1800])
+        [it, *_] = Network(stops, [gbaka, woro]).route((LAT, -3.90), (LAT, -3.80), 13 * H)
+        self.assertEqual(it["correspondances"], 0)
+        # Attente inconnue (15 min), montée à 13 h 15 : 45 min à × 2,7 puis le reste à × 1,2.
+        self.assertEqual(it["duree_s"], 900 + engine.ride_s(13 * H + 900, 3600, "est"))
+
+    def test_no_gain_from_waiting_for_free_road(self):
+        """À 18 h, le gbaka direct roule au pas jusqu'à 21 h puis vite : arriver à 21 h à un arrêt plus loin
+        par un détour n'est plus un raccourci."""
+        stops, gbaka = self.east_line()
+        car = Pattern(22, "6 places A-B", "voiture_6_places", "B", [1, 2], [0, 5400])
+        car.temoignage = False
+        [it, *_] = Network(stops, [gbaka, car]).route((LAT, -3.90), (LAT, -3.80), 18 * H)
+        self.assertEqual(it["correspondances"], 0)
 
 
 class Transfer(SimpleTestCase):
@@ -318,7 +357,7 @@ class Api(TestCase):
     @mock.patch.object(loader, "LIGNES_TEMOIGNAGE", {"gbaka ok"})
     def test_itinerary(self):
         make_dataset()
-        r = self.client.get(self.url, {"from": "5.3,-3.8", "to": "5.3,-3.9", "at": "05:00"})
+        r = self.client.get(self.url, {"from": "5.3,-3.8", "to": "5.3,-3.9", "at": "04:40"})
         self.assertEqual(r.status_code, 200)
         body = r.json()
         self.assertEqual(body["version"], 1)

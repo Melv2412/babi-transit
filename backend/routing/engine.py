@@ -69,7 +69,8 @@ def in_service(vehicule, clock_s, heading):
     hour = (clock_s % 86400) / 3600
     return hours[0] <= hour < hours[1]
 
-# Durée en véhicule : facteur (min, max) appliqué au temps du GTFS, par tranche de l'heure de montée et par sens.
+# Durée en véhicule : facteur (min, max) appliqué au temps du GTFS, par tranche horaire et par sens. Le facteur
+# vaut pour la partie du trajet roulée dans la tranche (ride_s), pas pour tout le trajet selon l'heure de montée.
 # Même témoignage (Docs/terrain-corridor.md). Repère : Rosiers -> Grand Feu = 33 min dans le GTFS.
 # max None = « au moins ». Tranche absente = pas d'information : temps du GTFS, signalé comme tel.
 FREE = (1.0, 1.4)         # route libre : GTFS (33 min) à « environ 45 min sans embouteillage » (≈ 1,36)
@@ -190,6 +191,53 @@ def duration_factor(clock_s, heading):
     return rng[0] if rng[1] is None else (rng[0] + rng[1]) / 2
 
 
+def _next_boundary(clock_s, heading):
+    """Heure (en secondes, après `clock_s`) du prochain changement de tranche de DURATION_TABLE."""
+    day = clock_s // 86400 * 86400
+    bounds = sorted({round(h * 3600) for start, end, _ in DURATION_TABLE[heading] for h in (start, end)} | {86400})
+    return next(day + b for b in bounds if day + b > clock_s)
+
+
+def ride_s(leaving_s, gtfs_s, heading, factor=duration_factor):
+    """Durée en véhicule pour `gtfs_s` secondes de GTFS en partant à `leaving_s`. Chaque morceau du trajet prend
+    le facteur de l'heure à laquelle on le roule : un gbaka pris à 13 h 30 roule au pas jusqu'à 14 h puis
+    normalement. Ainsi partir plus tard n'arrive jamais plus tôt, et descendre puis remonter ne fait rien gagner.
+    `factor(heure, sens)` donne le facteur ; il peut rendre None (« au moins ») : la durée est alors None."""
+    if heading is None or gtfs_s <= 0:
+        return gtfs_s
+    clock, left = leaving_s, float(gtfs_s)
+    while True:
+        f = factor(clock, heading)
+        if f is None:
+            return None
+        end = _next_boundary(clock, heading)
+        if left * f <= end - clock:
+            return round(clock + left * f - leaving_s)
+        left -= (end - clock) / f
+        clock = end
+
+
+def ride_range(leaving_s, gtfs_s, heading):
+    """Fourchette (min, max) en secondes du même trajet, max None si une tranche traversée dit « au moins » ;
+    None si aucune tranche traversée n'a d'information (temps du GTFS)."""
+    if heading is None:
+        return None
+    end, informed = leaving_s + ride_s(leaving_s, gtfs_s, heading), False
+    clock = leaving_s
+    while clock < end:
+        informed = informed or duration_range(clock, heading) is not None
+        clock = _next_boundary(clock, heading)
+    if not informed:
+        return None
+
+    def bound(which):
+        def pick(clock, heading):
+            rng = duration_range(clock, heading)
+            return 1.0 if rng is None else rng[which]
+        return pick
+    return ride_s(leaving_s, gtfs_s, heading, bound(0)), ride_s(leaving_s, gtfs_s, heading, bound(1))
+
+
 @dataclass
 class Stop:
     id: int
@@ -281,12 +329,12 @@ class Network:
                     queue[p] = min(i, queue.get(p, i))
             for p, first in queue.items():
                 pattern = self.patterns[p]
-                board = None  # (heure de départ de l'arrêt de montée, index de montée, facteur de durée)
+                board = None  # (heure de départ de l'arrêt de montée, index de montée, sens)
                 for i in range(first, len(pattern.stops)):
                     s = pattern.stops[i]
                     here = None
                     if board is not None:
-                        here = board[0] + round(board[2] * (pattern.times[i] - pattern.times[board[1]]))
+                        here = board[0] + ride_s(board[0], pattern.times[i] - pattern.times[board[1]], board[2])
                         if here < best_ride.get(s, math.inf):
                             best_ride[s] = here
                             ridden[s] = (here, p, board[1], i, board)
@@ -297,7 +345,7 @@ class Network:
                         if not in_service(pattern.vehicule, leaving, heading):
                             continue
                         if board is None or leaving < here:
-                            board = (leaving, i, duration_factor(leaving, heading))
+                            board = (leaving, i, heading)
 
             for s, ride in ridden.items():
                 for other, d in [(s, 0.0)] + [w for w in self.walks[s] if w[0] != s]:
@@ -348,19 +396,18 @@ class Network:
             pattern = self.patterns[p]
             board_stop = self.stops[pattern.stops[i]]
             heading = self.heading(pattern, i)
-            gtfs = pattern.times[j] - pattern.times[i]
-            factor = duration_range(leaving, heading)
+            rng = ride_range(leaving, pattern.times[j] - pattern.times[i], heading)
             steps.append({
                 "type": "vehicule", "vehicule": pattern.vehicule, "ligne_id": pattern.ligne_id,
                 "ligne": pattern.ligne, "ligne_slug": pattern.slug, "direction": pattern.direction,
                 "montee": self._stop(board_stop), "descente": self._stop(self.stops[stop]),
                 "arrets": [self._stop(self.stops[s]) for s in pattern.stops[i:j + 1]],
                 "duree_s": arrival - leaving, "estimee": True,
-                # « temoignage » : table par tranche et par sens (DURATION_TABLE) ; « gtfs » : pas d'information
-                # pour cette tranche, temps du GTFS, fixe à toute heure. « signalements » viendra avec F8.
-                "duree_source": "temoignage" if factor else "gtfs",
-                "fourchette_duree_min": [round(factor[0] * gtfs / 60),
-                                         None if factor[1] is None else round(factor[1] * gtfs / 60)] if factor else None,
+                # « temoignage » : table par tranche et par sens (DURATION_TABLE), dès qu'une des tranches
+                # traversées est renseignée ; « gtfs » : aucune ne l'est, temps du GTFS, fixe à toute heure.
+                "duree_source": "temoignage" if rng else "gtfs",
+                "fourchette_duree_min": [round(rng[0] / 60), None if rng[1] is None else round(rng[1] / 60)]
+                if rng else None,
             })
             k -= 1
             at, source = ready[k][board_stop.id]
