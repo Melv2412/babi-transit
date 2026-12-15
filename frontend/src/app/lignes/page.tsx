@@ -15,7 +15,7 @@ interface RouteFeature {
 const ORDER = ["gbaka", "voiture_6_places", "woro_communal", "autre"];
 
 export default async function Page() {
-  const data = await backend<{ features: RouteFeature[] }>("/api/routes/");
+  const data = await backend<{ features: RouteFeature[] }>("/api/routes/?trace=0");
   const lines = (data?.features ?? []).map((f) => f.properties).filter((p) => p.statut === "ok");
   const groups = ORDER.map((type) => ({ type, lines: lines.filter((l) => l.type === type) })).filter((g) => g.lines.length);
   return (

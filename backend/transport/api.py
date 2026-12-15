@@ -74,16 +74,29 @@ def corrections(request):
                      "corrections": list(v.corrections.order_by("id").values("type", "description", "source"))})
 
 
+# Tracés de la liste simplifiés à ~5 m et arrondis à ~1 m : 2,6 fois moins lourds,
+# sans différence visible à l'échelle de la ville. Le détail d'une ligne garde le tracé exact.
+SIMPLIFY_DEG = 0.00005
+
+
+def _light(shape):
+    return [[round(x, 5), round(y, 5)] for x, y in shape.simplify(SIMPLIFY_DEG).coords]
+
+
 @api_view(["GET"])
 def routes(request):
-    """Lignes en GeoJSON : un tracé par sens. Filtre facultatif `?type=gbaka`."""
+    """Lignes en GeoJSON : un tracé simplifié par sens. Filtre facultatif `?type=gbaka` ;
+    `?trace=0` renvoie les lignes sans tracé (geometry null), pour une simple liste."""
     v = resolve_version(request)
-    qs = Route.objects.filter(version=v).select_related("agence").prefetch_related("trajets")
+    with_shape = request.query_params.get("trace") != "0"
+    qs = Route.objects.filter(version=v).select_related("agence")
+    if with_shape:
+        qs = qs.prefetch_related("trajets")
     if request.query_params.get("type"):
         qs = qs.filter(agence__type=request.query_params["type"])
     features = []
     for r in qs.order_by("nom"):
-        lines = [t.shape.coords for t in r.trajets.all() if t.shape]
+        lines = [_light(t.shape) for t in r.trajets.all() if t.shape] if with_shape else []
         features.append({
             "type": "Feature", "id": r.pk,
             "geometry": {"type": "MultiLineString", "coordinates": lines} if lines else None,

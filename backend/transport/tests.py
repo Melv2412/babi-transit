@@ -1,6 +1,6 @@
 from unittest import mock
 
-from django.contrib.gis.geos import Point
+from django.contrib.gis.geos import LineString, Point
 from django.test import SimpleTestCase, TestCase
 
 from . import api
@@ -90,6 +90,15 @@ class PlacesApi(TestCase):
         self.assertEqual(west["tranches"]["duree_gtfs_min"], 30)
         self.assertEqual(west["tranches"]["attentes"][0]["fourchette_min"], [5, 10])
         self.assertEqual(west["arrets"][1]["slug"], "grand-carrefour")
+
+    def test_routes_list_light(self):
+        # 3 points alignés à 1 m près : le point du milieu disparaît, les coordonnées sont arrondies.
+        Trip.objects.filter(gtfs_id="B").update(shape=LineString((-4.0, 5.3), (-3.9000004, 5.30000001), (-3.8, 5.3)))
+        r = self.client.get("/api/routes/").json()
+        self.assertEqual(r["features"][0]["geometry"]["coordinates"], [[[-4.0, 5.3], [-3.8, 5.3]]])
+        r = self.client.get("/api/routes/", {"trace": "0"}).json()
+        self.assertIsNone(r["features"][0]["geometry"])
+        self.assertEqual(r["features"][0]["properties"]["slug"], "gbaka-a-b")
 
     def test_route_without_testimony(self):
         r = self.client.get("/api/routes/gbaka-a-b/").json()
