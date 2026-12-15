@@ -39,6 +39,12 @@ Montée en bordure de route, devant la cité des Rosiers 1 et 2. Un seul véhicu
 
 **Stratégie de l'usager pour éviter les embouteillages :** être à la gare de Bassam (Treichville) à 15 h pour un gbaka ou 16 h pour le bus ; sinon attendre 21 h (gbaka) ou 20 h 30 (bus).
 
+## Fin de service
+
+- Gbakas Treichville → Grand-Bassam : jusqu'à minuit (confirmé).
+- Gbakas Grand-Bassam → Treichville : aucun ou très rares de 22 h à 4 h (voir le tableau ci-dessous).
+- Autres véhicules : heures de fin non connues.
+
 ## Le sens compte
 
 L'attente et la durée de A vers B ne valent pas pour B vers A. Exemple donné par l'usager : à 20 h, aller de Bassam à Treichville est plus compliqué que de Treichville à Bassam.
@@ -76,12 +82,12 @@ Intervalles non précisés : 5 h 30 à 6 h, 11 h 30 à 12 h, 16 h à 17 h, 19 h 
 | Ville | Type | Desserte | Prix |
 |---|---|---|---|
 | Les deux | Gbaka | public | à la gare : le prix du trajet ; en cours de route : peut dépendre de la montée et de la descente |
-| Abidjan | Woro-woro intercommunal, 4 places (rouge) | privé, mobile, sans gare, destination donnée par le client, intercommunal | selon le départ et l'arrivée |
+| Abidjan | Woro-woro intercommunal, 4 places (rouge) | lignes entre communes, avec de très nombreux arrêts précis : on a l'impression qu'il dépose devant chez soi (correction de l'usager, déc. 2026) ; peut aussi faire une course dans une seule commune | selon la distance : environ 500 à 10 000 FCFA |
 | Abidjan | Woro-woro communal (jaune) | public ; reste dans sa commune ; le client donne sa destination (le GTFS le présente en 256 lignes fixes) | 100 à 300 FCFA selon le trajet |
 | Abidjan | Voiture 6 places | gare selon la commune, trajet fixe | fixe |
 | Bassam | Woro-woro 4 places (rouge) | public (des personnes aux trajets différents montent), mobile, sans gare | 100 à 300 FCFA selon le départ et la destination |
 
-Note : Treichville n'a pas de woro-woro communal ; on n'y trouve que des intercommunaux. Les communes qui en ont sont à vérifier une par une (H16).
+Note : Treichville n'a pas de woro-woro communal ; on n'y trouve que des intercommunaux, qui y font aussi les courses dans la commune. Les communes qui en ont sont à vérifier une par une (H16).
 
 Les woro-woro de Bassam restent dans leur commune, sans gare, et vont où le client le demande. Les 2 lignes de woro-woro de Grand-Bassam du GTFS sont donc dépassées (d'après l'usager).
 
@@ -93,6 +99,12 @@ Les woro-woro de Bassam restent dans leur commune, sans gare, et vont où le cli
 | Rosiers ↔ Grand Feu, en bus SOTRA | 500 FCFA |
 | Grand Feu → ESATIC, en taxi ou woro-woro intercommunal (facultatif) | 500 ou 1 000 FCFA, négocié avec le chauffeur ; course d'environ 6 min (confirmé) |
 | ESATIC → Université Félix Houphouët-Boigny (Cocody), en woro-woro intercommunal | environ 3 500 FCFA (le prix dépend de la distance) |
+
+### Classement par coût moyen (hors gbaka)
+
+Du plus cher au moins cher, selon l'usager : 1. woro-woro intercommunal ; 2. voiture 6 places ; 3. woro-woro communal.
+
+Voiture 6 places : 800, 1 000 ou 1 200 FCFA selon le trajet.
 
 ### Gbaka : prix fixe selon la montée et la descente
 

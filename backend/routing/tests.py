@@ -67,6 +67,25 @@ class DirectTrip(SimpleTestCase):
         [it] = self.net.route((LAT, -3.80), (LAT, -3.90), 5 * H + 40 * 60)
         self.assertEqual(it["etapes"][1]["fourchette_duree_min"], [72, None])
 
+    def test_no_gbaka_at_night(self):
+        # Vers Abidjan : pas de gbaka de 22 h à 4 h 30 (H19).
+        self.assertEqual(self.net.route((LAT, -3.80), (LAT, -3.90), 23 * H), [])
+        self.assertEqual(self.net.route((LAT, -3.80), (LAT, -3.90), 2 * H), [])
+        # Arrivée à l'arrêt à 21 h 50 : on monte après 22 h, trop tard.
+        self.assertEqual(self.net.route((LAT, -3.80), (LAT, -3.90), 21 * H + 50 * 60), [])
+        self.assertEqual(len(self.net.route((LAT, -3.80), (LAT, -3.90), 21 * H)), 1)
+
+    def test_gbaka_to_bassam_until_midnight(self):
+        stops, _ = west_line()
+        east = Network(stops, [Pattern(10, "gbaka C-A", "gbaka", "A", [3, 2, 1], [0, 600, 1200])])
+        self.assertEqual(len(east.route((LAT, -3.90), (LAT, -3.80), 23 * H)), 1)
+        self.assertEqual(east.route((LAT, -3.90), (LAT, -3.80), 0 * H + 30 * 60), [])
+
+    def test_unknown_hours_for_other_vehicles(self):
+        stops, line = west_line()
+        line.vehicule = "voiture_6_places"
+        self.assertEqual(len(Network(stops, [line]).route((LAT, -3.80), (LAT, -3.90), 23 * H)), 1)
+
     def test_walk_to_stop_and_from_stop(self):
         # Départ 300 m au nord de A, arrivée 200 m au sud de C.
         [it] = self.net.route((LAT + 0.0027, -3.80), (LAT - 0.0018, -3.90), 5 * H)

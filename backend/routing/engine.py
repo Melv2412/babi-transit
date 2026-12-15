@@ -36,6 +36,21 @@ WAIT_TABLE = {
 }
 WAIT_UNKNOWN_MIN = 15     # sans information : valeur arbitraire, signalée comme telle
 
+# Heures de service (début, fin) en heures, par type de véhicule et par sens. Hors de ces heures, le véhicule
+# n'est pas proposé. Gbakas du corridor : vers Abidjan, « aucun ou très rares » de 22 h à 4 h ; vers Grand-Bassam,
+# jusqu'à minuit (terrain-corridor.md, H21). Type absent : pas d'information, proposé à toute heure.
+SERVICE_HOURS = {
+    "gbaka": {"ouest": (4.5, 22), "est": (5, 24)},
+}
+
+
+def in_service(vehicule, clock_s, heading):
+    hours = SERVICE_HOURS.get(vehicule, {}).get(heading)
+    if hours is None:
+        return True
+    hour = (clock_s % 86400) / 3600
+    return hours[0] <= hour < hours[1]
+
 # Durée en véhicule : facteur (min, max) appliqué au temps du GTFS, par tranche de l'heure de montée et par sens.
 # Même témoignage (Docs/terrain-corridor.md). Repère : Rosiers -> Grand Feu = 33 min dans le GTFS.
 # max None = « au moins ». Tranche absente = pas d'information : temps du GTFS, signalé comme tel.
@@ -219,6 +234,8 @@ class Network:
                         at = previous[s][0]
                         heading = self.heading(pattern, i)
                         leaving = at + wait_s(at, heading)
+                        if not in_service(pattern.vehicule, leaving, heading):
+                            continue
                         if board is None or leaving < here:
                             board = (leaving, i, duration_factor(leaving, heading))
 

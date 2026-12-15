@@ -15,6 +15,13 @@ type State =
   | { status: "ok"; data: ItinerariesResponse; at: string }
   | { status: "erreur"; message: string };
 
+/** Heure où les gbakas du corridor ne roulent plus dans au moins un sens (moteur : SERVICE_HOURS). */
+function isLate(hhmm: string): boolean {
+  const [h, m] = hhmm.split(":").map(Number);
+  const hour = h + m / 60;
+  return hour >= 22 || hour < 5;
+}
+
 export default function Results({ from, to, at }: { from: Endpoint; to: Endpoint; at?: string }) {
   const [state, setState] = useState<State>({ status: "chargement" });
   const [open, setOpen] = useState<number | null>(null);
@@ -69,6 +76,12 @@ export default function Results({ from, to, at }: { from: Endpoint; to: Endpoint
               Le départ ou la destination est peut-être à plus de 800 m à pied d&apos;un arrêt connu, ou aucune ligne connue
               ne relie ces deux points. Essaie un arrêt proche comme point de départ.
             </p>
+            {isLate(state.at) && (
+              <p className="mt-2 text-sm text-amber-800">
+                Il est tard : les gbakas du corridor ne roulent plus vers Abidjan après 22 h, ni vers Grand-Bassam après
+                minuit. Ils reprennent vers 4 h 30 – 5 h.
+              </p>
+            )}
           </div>
           <MapView
             points={[
