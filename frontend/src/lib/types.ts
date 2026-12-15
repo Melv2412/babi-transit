@@ -68,6 +68,8 @@ export interface Itinerary {
   /** Somme des tronçons, seulement si tous ont un prix (F4) ; « à partir de » avec une course. */
   prix_total_fcfa?: number | null;
   prix_a_partir_de?: boolean;
+  /** Sans total : fourchette si chaque prix manquant a un prix indicatif. */
+  prix_indicatif_fcfa?: [number, number] | null;
   etapes: Step[];
 }
 
@@ -150,6 +152,8 @@ export interface FareEstimate {
   nb_signalements: number;
   nb_contributeurs: number;
   dernier_le: string | null;
+  /** Fourchette connue du terrain, seulement tant que le prix est inconnu (voiture 6 places). */
+  indicatif_fcfa?: [number, number] | null;
 }
 
 /** Le tronçon visé par un signalement : identifiants de l'API ; sans arrêts pour une voiture 6 places. */

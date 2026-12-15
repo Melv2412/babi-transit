@@ -303,3 +303,26 @@ class AffichageTests(TestCase):
         self.assertEqual(p["troncons"][0]["depuis"]["id"], self.stops["A"].pk)
         v6 = APIClient().get(f"/api/routes/{self.lignes['v6-1'].pk}/").json()["prix"]
         self.assertEqual(v6["ligne"]["statut"], "inconnu")
+        self.assertEqual(v6["ligne"]["indicatif_fcfa"], [800, 1200])
+
+    def test_prix_indicatif_voiture_6_places(self):
+        from .affichage import prix_itineraires
+        for u, m in ((0, 200), (1, 300)):
+            self.report(u, m)
+        seule = {"etapes": [self.etape("v6-1", "A", "B")]}
+        mixte = {"etapes": [self.etape("gbaka-1", "A", "B"), self.etape("v6-1", "B", "C")]}
+        gbaka_inconnu = {"etapes": [self.etape("gbaka-1", "B", "C"), self.etape("v6-1", "A", "C")]}
+        prix_itineraires([seule, mixte, gbaka_inconnu])
+        self.assertEqual(seule["etapes"][0]["prix"]["indicatif_fcfa"], [800, 1200])
+        self.assertIsNone(mixte["etapes"][0]["prix"]["indicatif_fcfa"])  # gbaka : pas de prix indicatif
+        self.assertEqual((seule["prix_total_fcfa"], seule["prix_indicatif_fcfa"]), (None, [800, 1200]))
+        self.assertEqual(mixte["prix_indicatif_fcfa"], [1050, 1450])
+        self.assertIsNone(gbaka_inconnu["prix_indicatif_fcfa"])
+
+    def test_signalement_remplace_le_prix_indicatif(self):
+        from .affichage import prix_itineraires
+        self.report(0, 1000, ligne="v6-1", de="", a="")
+        it = {"etapes": [self.etape("v6-1", "A", "B")]}
+        prix_itineraires([it])
+        self.assertIsNone(it["etapes"][0]["prix"]["indicatif_fcfa"])
+        self.assertEqual((it["prix_total_fcfa"], it["prix_indicatif_fcfa"]), (1000, None))

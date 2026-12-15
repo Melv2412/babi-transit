@@ -6,6 +6,16 @@ from .calcul import Troncon
 
 VOITURE_6 = Agency.Type.VOITURE_6
 
+# Fourchette affichée tant qu'aucun signalement n'est retenu (terrain-corridor.md : 800, 1 000 ou 1 200 FCFA).
+PRIX_INDICATIF = {VOITURE_6: (800, 1200)}
+
+
+def _indicatif(est, vehicule):
+    """Ajoute `indicatif_fcfa` : la fourchette connue du terrain, seulement si le prix est inconnu."""
+    connue = PRIX_INDICATIF.get(vehicule)
+    est["indicatif_fcfa"] = list(connue) if connue and est["statut"] == "inconnu" else None
+    return est
+
 
 def prix_itineraires(itineraires):
     """Ajoute `prix` à chaque étape en véhicule et le total à chaque itinéraire (F4) : somme des tronçons,
@@ -13,7 +23,7 @@ def prix_itineraires(itineraires):
     etapes = [s for it in itineraires for s in it["etapes"] if s["type"] == "vehicule"]
     if not etapes:
         for it in itineraires:
-            it["prix_total_fcfa"], it["prix_a_partir_de"] = None, False
+            it["prix_total_fcfa"], it["prix_a_partir_de"], it["prix_indicatif_fcfa"] = None, False, None
         return
     lignes = {pk: (g, t) for pk, g, t in Route.objects.filter(pk__in={s["ligne_id"] for s in etapes})
               .values_list("pk", "gtfs_id", "agence__type")}
@@ -29,19 +39,27 @@ def prix_itineraires(itineraires):
     cles = {id(s): troncon(s) for s in etapes}
     prix = calcul.estimations(dict(cles.values()))
     for s in etapes:
-        s["prix"] = prix[cles[id(s)][0]]
+        t, vehicule = cles[id(s)]
+        s["prix"] = _indicatif(dict(prix[t]), vehicule)
     for it in itineraires:
-        montants = [s["prix"]["prix_mis_en_avant"] for s in it["etapes"] if s["type"] == "vehicule"]
-        courses = [s["prix_fcfa"][0] for s in it["etapes"] if s["type"] == "course"]
+        vehicules = [s["prix"] for s in it["etapes"] if s["type"] == "vehicule"]
+        montants = [p["prix_mis_en_avant"] for p in vehicules]
+        courses = sum(s["prix_fcfa"][0] for s in it["etapes"] if s["type"] == "course")
         connu = bool(montants or courses) and None not in montants
-        it["prix_total_fcfa"] = sum(montants) + sum(courses) if connu else None
-        it["prix_a_partir_de"] = bool(courses)
+        it["prix_total_fcfa"] = sum(montants) + courses if connu else None
+        it["prix_a_partir_de"] = courses > 0
+        # Sinon, une fourchette si chaque prix manquant a un prix indicatif.
+        bornes = [(p["prix_mis_en_avant"],) * 2 if p["prix_mis_en_avant"] is not None else p["indicatif_fcfa"]
+                  for p in vehicules]
+        it["prix_indicatif_fcfa"] = (None if connu or None in bornes else
+                                     [sum(b[0] for b in bornes) + courses, sum(b[1] for b in bornes) + courses])
 
 
 def prix_ligne(route):
     """Prix d'une ligne : un seul pour une voiture 6 places, sinon ceux des tronçons signalés (F5)."""
     if route.agence.type == VOITURE_6:
-        return {"ligne": calcul.estimation(Troncon(route.gtfs_id), vehicule=VOITURE_6), "troncons": []}
+        return {"ligne": _indicatif(calcul.estimation(Troncon(route.gtfs_id), vehicule=VOITURE_6), VOITURE_6),
+                "troncons": []}
     troncons = calcul.troncons_signales(route.gtfs_id)
     if not troncons:
         return {"ligne": None, "troncons": []}
