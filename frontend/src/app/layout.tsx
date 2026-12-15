@@ -11,7 +11,19 @@ export const metadata: Metadata = {
   description: "Trouve ton trajet en gbaka et en woro-woro à Abidjan : lignes, arrêts, attentes et temps estimés.",
   applicationName: "Babi Transit",
   metadataBase: new URL(process.env.SITE_URL ?? "https://babi-transit.vercel.app"),
-  openGraph: { siteName: "Babi Transit", locale: "fr_FR", type: "website", images: ["/icon-512.png"] },
+  openGraph: {
+    siteName: "Babi Transit",
+    locale: "fr_FR",
+    type: "website",
+    images: [{ url: "/logo/og.png", width: 1200, height: 630, alt: "Babi Transit" }],
+  },
+  icons: {
+    icon: [
+      { url: "/logo/icon-48.png", sizes: "48x48", type: "image/png" },
+      { url: "/logo/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    apple: { url: "/logo/apple-touch-icon.png", sizes: "180x180" },
+  },
   appleWebApp: { capable: true, title: "Babi Transit", statusBarStyle: "default" },
 };
 
