@@ -3,6 +3,7 @@
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
+import { totalText } from "./FarePrice";
 import ItineraryDetail from "./ItineraryDetail";
 import { encodePoint, lineName, minutes, nowHHMM, vehicle } from "@/lib/format";
 import type { Endpoint, ItinerariesResponse, Itinerary } from "@/lib/types";
@@ -131,7 +132,7 @@ function Summary({ itinerary: it, onOpen }: { itinerary: Itinerary; onOpen: () =
       <p className="mt-2 text-sm text-stone-600">
         {it.correspondances === 0 ? "Direct" : `${it.correspondances} correspondance${it.correspondances > 1 ? "s" : ""}`}
         {" · "}
-        {it.avec_course ? "Prix inconnu + course 500–1000 FCFA à négocier" : "Prix inconnu"}
+        {totalText(it)}
       </p>
       {(it.attente_sans_information || it.duree_trajet_sans_information) && (
         <p className="mt-1 text-xs text-amber-700">

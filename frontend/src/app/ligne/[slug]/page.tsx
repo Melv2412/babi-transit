@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import LineFareReport from "@/components/LineFareReport";
+import FarePrice from "@/components/FarePrice";
+import LineFareReport, { LastReport } from "@/components/LineFareReport";
 import LineMap from "@/components/LineMap";
 import { lineName, range, vehicle } from "@/lib/format";
 import { backend } from "@/lib/server";
@@ -58,11 +59,31 @@ export default async function Page({ params }: PageProps<"/ligne/[slug]">) {
         <DirectionBlock key={s.direction} sens={s} />
       ))}
 
-      <LineFareReport ligne={r.id} nom={lineName(r.nom)} type={r.type} sens={r.sens} />
+      {r.prix && r.prix.troncons.length > 0 && (
+        <section className="rounded-2xl border border-stone-200 bg-white p-4">
+          <h2 className="text-lg font-semibold">Prix signalés</h2>
+          <p className="text-sm text-stone-600">Sur les 60 derniers jours, selon l&apos;arrêt de montée et de descente.</p>
+          <ul className="mt-2 divide-y divide-stone-100 text-sm">
+            {r.prix.troncons.map((t) => (
+              <li key={`${t.depuis.id}-${t.vers.id}`} className="py-2">
+                <p className="font-medium">
+                  {t.depuis.nom} → {t.vers.nom}
+                </p>
+                <p className="text-stone-600">
+                  <FarePrice prix={t} vehicule={r.type} />
+                </p>
+                {t.dernier_le && <LastReport at={t.dernier_le} />}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <LineFareReport ligne={r.id} nom={lineName(r.nom)} type={r.type} sens={r.sens} prix={r.prix} />
 
       <p className="text-xs leading-relaxed text-stone-500">
         {r.tranches_source} Sans information pour une tranche, le temps indiqué est celui du GTFS Abidjan 2023 (CC BY-NC
-        4.0). Prix : pas encore de signalement. Données version {r.version}.
+        4.0). Prix : médiane des signalements des usagers sur 60 jours, à titre indicatif. Données version {r.version}.
       </p>
     </main>
   );

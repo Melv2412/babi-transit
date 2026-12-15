@@ -7,6 +7,8 @@ from django.utils import timezone
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
+from prix.affichage import prix_itineraires
+
 from .loader import network
 
 
@@ -48,6 +50,7 @@ def itineraries(request):
     if net is None:
         return Response({"erreurs": {"donnees": "aucune version importée"}}, status=503)
     results = net.route(origin, destination, at)
+    prix_itineraires(results)
     return Response({
         "version": version.numero,
         "avertissement": ("Attentes et durées estimées à partir d'un seul témoignage, par tranche horaire et par sens "

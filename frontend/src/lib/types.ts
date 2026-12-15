@@ -40,6 +40,7 @@ export interface RideStep {
   duree_source: "temoignage" | "gtfs";
   fourchette_duree_min: Range | null;
   estimee: true;
+  prix?: FareEstimate;
 }
 
 export interface CourseStep {
@@ -64,6 +65,9 @@ export interface Itinerary {
   avec_course: boolean;
   attente_sans_information: boolean;
   duree_trajet_sans_information: boolean;
+  /** Somme des tronçons, seulement si tous ont un prix (F4) ; « à partir de » avec une course. */
+  prix_total_fcfa?: number | null;
+  prix_a_partir_de?: boolean;
   etapes: Step[];
 }
 
@@ -108,6 +112,8 @@ export interface RouteDetail {
   version: number;
   tranches_source: string;
   sens: Direction[];
+  /** Voiture 6 places : `ligne` ; gbaka : les tronçons déjà signalés. */
+  prix?: { ligne: FareEstimate | null; troncons: SegmentFare[] };
 }
 
 export interface PlaceDetail {
@@ -163,4 +169,9 @@ export interface MyFare {
   cree_le: string;
   statut: "valide" | "a_verifier" | "rejete" | "supprime";
   supprimable_jusqu_a: string;
+}
+
+export interface SegmentFare extends FareEstimate {
+  depuis: { id: number; nom: string };
+  vers: { id: number; nom: string };
 }

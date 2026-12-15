@@ -72,11 +72,24 @@ def _cluster_confirme(aberrants):
     return None
 
 
-def estimation(troncon, maintenant=None, vehicule=""):
-    """Prix d'un tronçon (§8.3). Statuts : inconnu, en_verification, non_confirme, confirme."""
-    maintenant = maintenant or timezone.now()
-    rows = list(FareReport.objects.filter(**troncon.filtre(), statut__in=COMPTES,
-                                          paye_le__gte=maintenant - FENETRE).order_by("paye_le"))
+def _lignes(troncons, maintenant):
+    """Signalements comptés des 60 derniers jours pour ces tronçons, en une requête, groupés par tronçon."""
+    from django.db.models import Q
+    cond = Q()
+    for t in set(troncons):
+        cond |= Q(**t.filtre())
+    par = {t: [] for t in troncons}
+    if not par:
+        return par
+    for r in (FareReport.objects.filter(cond, statut__in=COMPTES, paye_le__gte=maintenant - FENETRE)
+              .order_by("paye_le")):
+        t = Troncon(r.ligne_gtfs_id, r.depuis_gtfs_stop_id, r.vers_gtfs_stop_id)
+        if t in par:
+            par[t].append(r)
+    return par
+
+
+def _estimer(rows, vehicule):
     valides = [r for r in rows if r.statut == S.VALIDE]
     aberrants = [r for r in rows if r.statut == S.A_VERIFIER]
     cluster = _cluster_confirme(aberrants)
@@ -105,6 +118,27 @@ def estimation(troncon, maintenant=None, vehicule=""):
         "nb_contributeurs": len({r.user_id or f"r{r.pk}" for r in retenus}),
         "dernier_le": max(r.paye_le for r in retenus),
     }
+
+
+def estimation(troncon, maintenant=None, vehicule=""):
+    """Prix d'un tronçon (§8.3). Statuts : inconnu, en_verification, non_confirme, confirme."""
+    maintenant = maintenant or timezone.now()
+    return _estimer(_lignes([troncon], maintenant)[troncon], vehicule)
+
+
+def estimations(troncons, maintenant=None):
+    """Prix de plusieurs tronçons en une requête : {Troncon: estimation}. `troncons` : {Troncon: véhicule}."""
+    maintenant = maintenant or timezone.now()
+    par = _lignes(list(troncons), maintenant)
+    return {t: _estimer(par[t], v) for t, v in troncons.items()}
+
+
+def troncons_signales(ligne, maintenant=None):
+    """Les tronçons d'une ligne qui ont des signalements comptés sur 60 jours, avec leur prix."""
+    maintenant = maintenant or timezone.now()
+    cles = (FareReport.objects.filter(ligne_gtfs_id=ligne, statut__in=COMPTES, paye_le__gte=maintenant - FENETRE)
+            .values_list("depuis_gtfs_stop_id", "vers_gtfs_stop_id").distinct())
+    return [Troncon(ligne, a, b) for a, b in cles]
 
 
 def reference(troncon, maintenant):

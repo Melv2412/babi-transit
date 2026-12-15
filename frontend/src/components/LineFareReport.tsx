@@ -1,15 +1,17 @@
 "use client";
 
 import { useState } from "react";
+import FarePrice from "./FarePrice";
 import FareReport from "./FareReport";
-import type { Direction } from "@/lib/types";
+import type { Direction, RouteDetail } from "@/lib/types";
 
 /** Signaler un prix depuis la page d'une ligne : un prix par ligne en voiture 6 places, sinon par tronçon. */
-export default function LineFareReport({ ligne, nom, type, sens }: {
+export default function LineFareReport({ ligne, nom, type, sens, prix }: {
   ligne: number;
   nom: string;
   type: string;
   sens: Direction[];
+  prix?: RouteDetail["prix"];
 }) {
   const [dir, setDir] = useState(0);
   const [from, setFrom] = useState(0);
@@ -19,7 +21,12 @@ export default function LineFareReport({ ligne, nom, type, sens }: {
   if (type === "voiture_6_places") {
     return (
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-white p-4">
-        <p className="text-sm text-stone-700">Tu as pris cette ligne ? Dis combien tu as payé.</p>
+        <div>
+          <p className="text-sm text-stone-700">
+            Prix de la ligne, quel que soit l&apos;arrêt : <FarePrice prix={prix?.ligne ?? undefined} vehicule={type} />
+          </p>
+          {prix?.ligne?.dernier_le && <LastReport at={prix.ligne.dernier_le} />}
+        </div>
         <FareReport target={{ ligne, libelle: nom }} />
       </section>
     );
@@ -30,6 +37,7 @@ export default function LineFareReport({ ligne, nom, type, sens }: {
   const end = to > from ? to : arrets.length - 1;
   const a = arrets[from];
   const b = arrets[end];
+  const known = prix?.troncons.find((t) => t.depuis.id === a.id && t.vers.id === b.id);
   const select = "w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-base";
 
   return (
@@ -88,9 +96,17 @@ export default function LineFareReport({ ligne, nom, type, sens }: {
           </select>
         </label>
       </div>
-      <div className="mt-3">
+      <p className="mt-3 text-sm text-stone-600">
+        {a.nom} → {b.nom} : <FarePrice prix={known} vehicule={type} />
+      </p>
+      <div className="mt-2">
         <FareReport target={{ ligne, depuis: a.id, vers: b.id, libelle: `${nom} · ${a.nom} → ${b.nom}` }} />
       </div>
     </section>
   );
+}
+
+export function LastReport({ at }: { at: string }) {
+  const day = new Date(at).toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
+  return <p className="text-xs text-stone-500">Dernier signalement le {day}</p>;
 }

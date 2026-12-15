@@ -12,6 +12,7 @@ from django.http import Http404
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
+from prix.affichage import prix_ligne
 from routing import engine
 
 from .compare import compare
@@ -122,7 +123,7 @@ def route_detail(request, pk=None, slug=None):
                      "statut": r.statut, "version": r.version.numero,
                      "tranches_source": ("Témoignage d'un usager du corridor Grand-Bassam ↔ Treichville, appliqué par "
                                          "sens (vers l'ouest ou vers l'est) ; estimations en attendant les signalements."),
-                     "sens": sens})
+                     "sens": sens, "prix": prix_ligne(r)})
 
 
 NEAR_M = 2000

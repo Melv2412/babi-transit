@@ -313,9 +313,9 @@ Règles : RG11, RG14 et RG15. La mise en ligne se fait sur le dépôt public du 
 |---|---|---|---|
 | GET | `/api/places/resolve/?q=&lat=&lng=&limit=` | Public | Au plus `limit` lieux candidats (3 par défaut, 8 au plus) avec score ; sans `q`, les lieux desservis à moins de 2 km de `lat,lng` (« Près de moi ») |
 | POST | `/api/query/parse/` | Public | Phrase → `{depart, destination}` |
-| GET | `/api/itineraries/?from=lat,lon&to=lat,lon&at=HH:MM` | Public | 1 à 3 itinéraires : étapes (marche, attente avec fourchette, véhicule, course finale à prix négocié), correspondances, origine de chaque durée (`gtfs` tant qu'aucune n'est signalée). `at` vaut l'heure d'Abidjan s'il est absent ; les noms de lieux viennent avec F2. Prix par tronçon : étape 4 |
+| GET | `/api/itineraries/?from=lat,lon&to=lat,lon&at=HH:MM` | Public | 1 à 3 itinéraires : étapes (marche, attente avec fourchette, véhicule, course finale à prix négocié), correspondances, origine de chaque durée (`gtfs` tant qu'aucune n'est signalée). `at` vaut l'heure d'Abidjan s'il est absent ; les noms de lieux viennent avec F2. Chaque étape en véhicule porte son `prix` (§8.3) ; `prix_total_fcfa` n'est donné que si toutes les étapes ont un prix, `prix_a_partir_de` s'il y a une course |
 | GET | `/api/routes/` | Public | Lignes (filtres : commune, type, bbox) |
-| GET | `/api/routes/{slug}/` | Public | Détail d'une ligne : par sens, tracé, arrêts, attente et durée par tranche horaire (prix : étape 4) |
+| GET | `/api/routes/{slug}/` | Public | Détail d'une ligne : par sens, tracé, arrêts, attente et durée par tranche horaire ; `prix` : celui de la ligne (voiture 6 places) ou ceux des tronçons signalés sur 60 jours (gbaka) |
 | GET | `/api/stops/{slug}/` | Public | Détail d'un lieu (ses arrêts, un par sens) et lignes qui y passent |
 | GET | `/api/stops/` | Public | Arrêts (GeoJSON), avec le nombre de lignes qui les desservent |
 | GET | `/api/versions/` | Public | Versions des données, avec rapport de qualité |

@@ -248,3 +248,58 @@ class Quantile(TestCase):
     def test_interpolation(self):
         self.assertEqual(quantile([100, 200, 300, 400], 0.25), 175)
         self.assertEqual(quantile([300], 0.75), 300)
+
+
+class AffichageTests(TestCase):
+    """F4 : prix sur les étapes d'itinéraire et les pages de ligne."""
+
+    def setUp(self):
+        self.lignes, self.stops = reseau(1)
+        self.users = [User.objects.create(username=f"u{i}@example.com") for i in range(3)]
+
+    def report(self, user, montant, ligne="gbaka-1", de="A", a="B", statut=S.VALIDE):
+        quand = timezone.now() - timedelta(hours=1)
+        FareReport.objects.create(
+            user=self.users[user], ligne_gtfs_id=ligne, depuis_gtfs_stop_id=de, vers_gtfs_stop_id=a,
+            type_vehicule="gbaka", version_numero=1, libelle="t", montant_fcfa=montant, paye_le=quand, cree_le=quand,
+            statut=statut)
+
+    def etape(self, ligne, de, a):
+        return {"type": "vehicule", "ligne_id": self.lignes[ligne].pk,
+                "montee": {"id": self.stops[de].pk}, "descente": {"id": self.stops[a].pk}}
+
+    def test_itineraire_total_si_tous_les_prix_sont_connus(self):
+        from .affichage import prix_itineraires
+        for u, m in ((0, 200), (1, 300)):
+            self.report(u, m)
+        self.report(0, 500, ligne="v6-1", de="", a="")
+        connu = {"etapes": [self.etape("gbaka-1", "A", "B"), {"type": "marche"}, self.etape("v6-1", "B", "C")]}
+        inconnu = {"etapes": [self.etape("gbaka-1", "B", "C")]}
+        course = {"etapes": [self.etape("gbaka-1", "A", "B"), {"type": "course", "prix_fcfa": [500, 1000]}]}
+        prix_itineraires([connu, inconnu, course])
+        self.assertEqual(connu["etapes"][0]["prix"]["mediane"], 250)
+        self.assertEqual(connu["etapes"][2]["prix"]["mediane"], 500)  # voiture 6 places : prix de la ligne
+        self.assertEqual((connu["prix_total_fcfa"], connu["prix_a_partir_de"]), (750, False))
+        self.assertEqual(inconnu["etapes"][0]["prix"]["statut"], "inconnu")
+        self.assertIsNone(inconnu["prix_total_fcfa"])
+        self.assertEqual((course["prix_total_fcfa"], course["prix_a_partir_de"]), (750, True))
+
+    def test_aberrant_seul_en_verification(self):
+        from .affichage import prix_itineraires
+        self.report(0, 3000, statut=S.A_VERIFIER)
+        it = {"etapes": [self.etape("gbaka-1", "A", "B")]}
+        prix_itineraires([it])
+        self.assertEqual(it["etapes"][0]["prix"]["statut"], "en_verification")
+        self.assertIsNone(it["prix_total_fcfa"])
+
+    def test_page_de_ligne(self):
+        self.report(0, 200)
+        self.report(1, 300, de="A", a="C")
+        self.report(2, 300, de="A", a="C")
+        p = APIClient().get(f"/api/routes/{self.lignes['gbaka-1'].pk}/").json()["prix"]
+        self.assertIsNone(p["ligne"])
+        self.assertEqual([(t["depuis"]["nom"], t["vers"]["nom"], t["nb_signalements"]) for t in p["troncons"]],
+                         [("Arrêt A", "Arrêt C", 2), ("Arrêt A", "Arrêt B", 1)])
+        self.assertEqual(p["troncons"][0]["depuis"]["id"], self.stops["A"].pk)
+        v6 = APIClient().get(f"/api/routes/{self.lignes['v6-1'].pk}/").json()["prix"]
+        self.assertEqual(v6["ligne"]["statut"], "inconnu")

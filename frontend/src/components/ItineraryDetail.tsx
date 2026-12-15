@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import dynamic from "next/dynamic";
+import FarePrice, { totalText } from "./FarePrice";
 import FareReport from "./FareReport";
 import type { MapLine, MapPoint } from "./MapView";
 import { fcfa, lineName, meters, minutes, range, vehicle } from "@/lib/format";
@@ -62,6 +63,7 @@ export default function ItineraryDetail({
         <p className="text-sm text-stone-600">
           Départ {it.depart} · arrivée vers {it.arrivee}
         </p>
+        <p className="text-sm text-stone-600">{totalText(it)}</p>
         <ol className="mt-4 flex flex-col">
           {it.etapes.map((s, i) => (
             <StepRow key={i} step={s} from={from} to={to} last={i === it.etapes.length - 1} />
@@ -125,7 +127,9 @@ function StepRow({ step: s, from, to, last }: { step: Step; from: Endpoint; to: 
           {s.fourchette_duree_min
             ? `trajet estimé : ${range(s.fourchette_duree_min)}`
             : `environ ${minutes(s.duree_s)} (GTFS 2023, sans information pour cette heure)`}
-          {" · "}Prix inconnu
+        </p>
+        <p className="text-sm text-stone-600">
+          <FarePrice prix={s.prix} vehicule={s.vehicule} />
         </p>
         <div className="mt-2">
           <FareReport
