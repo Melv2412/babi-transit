@@ -41,6 +41,10 @@ class CorrectionReport(models.Model):
     cree_le = models.DateTimeField(default=timezone.now)
     decide_le = models.DateTimeField(null=True, blank=True)
     note_admin = models.TextField(blank=True, help_text="Raison de la décision.")
+    appliquee_dans = models.PositiveIntegerField(null=True, blank=True,
+                                                 help_text="Numéro de la version du réseau qui l'intègre (F11).")
+    fusionne_avec = models.ForeignKey("self", on_delete=models.SET_NULL, null=True, blank=True,
+                                      related_name="doublons", help_text="Le signalement gardé (F11).")
 
     class Meta:
         verbose_name = "signalement de correction"

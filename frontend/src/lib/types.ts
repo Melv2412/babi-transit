@@ -135,6 +135,8 @@ export interface PlaceDetail {
   slug: string;
   nom: string;
   commune: string | null;
+  /** Autres noms usuels, signalés par les usagers (F8). */
+  alias?: string[];
   lat: number;
   lon: number;
   arrets: { id: number; lat: number; lon: number }[];
@@ -203,6 +205,8 @@ export interface Correction {
   nb_confirmations: number;
   cree_le: string;
   statut: "en_attente" | "valide" | "fusionne" | "rejete";
+  /** Intégrée à la version publiée du réseau (F11). */
+  corrigee?: boolean;
   position?: { lat: number; lon: number };
 }
 

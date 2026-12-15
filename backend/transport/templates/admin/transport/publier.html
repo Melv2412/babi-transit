@@ -26,6 +26,9 @@
   {% if diff.arrets.deplaces %}<h2>Arrêts déplacés</h2><table>
     {% for r in diff.arrets.deplaces %}<tr><td>{{ r.nom }}</td><td>{{ r.metres }} m</td></tr>{% endfor %}
   </table>{% endif %}
+  {% if diff.arrets.alias %}<h2>Autres noms ajoutés</h2><table>
+    {% for r in diff.arrets.alias %}<tr><td>{{ r.nom }}</td><td>{{ r.alias|join:", " }}</td></tr>{% endfor %}
+  </table>{% endif %}
   {% if diff.arrets.ajoutes %}<h2>Arrêts ajoutés</h2><p>{{ diff.arrets.ajoutes|join:", " }}</p>{% endif %}
   {% if diff.arrets.supprimes %}<h2>Arrêts supprimés</h2><p>{{ diff.arrets.supprimes|join:", " }}</p>{% endif %}
 
@@ -48,6 +51,10 @@
   </table>{% endif %}
   {% if diff.trajets_ajoutes %}<h2>Trajets ajoutés</h2><p>{{ diff.trajets_ajoutes|join:", " }}</p>{% endif %}
   {% if diff.trajets_supprimes %}<h2>Trajets supprimés</h2><p>{{ diff.trajets_supprimes|join:", " }}</p>{% endif %}
+{% endif %}
+
+{% if journal %}<h2>Journal : nouvelles corrections de cette version</h2>
+<table>{% for c in journal %}<tr><td>{{ c.description }}</td><td class="vide">{{ c.source }}</td></tr>{% endfor %}</table>
 {% endif %}
 
 <form method="post">{% csrf_token %}

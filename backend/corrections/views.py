@@ -20,7 +20,7 @@ from rest_framework.permissions import IsAuthenticated, IsAuthenticatedOrReadOnl
 from rest_framework.response import Response
 
 from transport import api as transport_api
-from transport.models import Agency, Route, Stop
+from transport.models import Agency, DatasetVersion, Route, Stop
 
 from .models import Confirmation, CorrectionReport
 
@@ -152,7 +152,10 @@ def resume(r):
 def _public(r):
     out = {"id": r.pk, "type": r.type, "libelle": r.libelle, "resume": resume(r),
            "description": r.payload.get("description", ""), "nb_confirmations": r.nb_confirmations,
-           "cree_le": r.cree_le, "statut": r.statut}
+           "cree_le": r.cree_le, "statut": r.statut,
+           # Corrigée quand la version qui l'intègre, ou une suivante, est publiée (F11).
+           "corrigee": bool(r.appliquee_dans) and DatasetVersion.objects.filter(
+               publiee=True, numero__gte=r.appliquee_dans).exists()}
     if r.position:
         out["position"] = {"lat": r.position.y, "lon": r.position.x}
     return out

@@ -181,7 +181,7 @@ Types :
 
 D'autres contributeurs peuvent **confirmer** un signalement en un clic.
 
-V1 : les signalements sont proposés depuis la page d'une ligne (arrêt manquant, trajet changé, ligne disparue), d'un arrêt (autre nom, mauvaise position) et de la liste des lignes (nouvelle ligne). L'administrateur les valide ou les rejette dans l'admin Django, les plus confirmés en tête (RG07) ; une correction validée est reportée à la main dans les corrections de l'import, puis une nouvelle version est publiée (RG08).
+V1 : les signalements sont proposés depuis la page d'une ligne (arrêt manquant, trajet changé, ligne disparue), d'un arrêt (autre nom, mauvaise position) et de la liste des lignes (nouvelle ligne). L'administrateur les valide ou les rejette dans l'admin Django, les plus confirmés en tête (RG07) ; une correction validée est appliquée dans un brouillon de version, puis publiée (F11, RG08).
 
 ### F9 — PWA et hors ligne
 
@@ -200,6 +200,15 @@ V1 : les signalements sont proposés depuis la page d'une ligne (arrêt manquant
 - Chaque lot de validations publie une **nouvelle version des données**, avec journal des changements (qui, quoi, quand).
 - Import d'un nouveau GTFS dans une version séparée, comparaison avec la version courante avant publication.
 - Le statut « publiée » d'une version désigne la version utilisée par l'application ; la publication ouverte du jeu de données est décrite en F13.
+
+V1, dans l'admin Django :
+
+1. **File de modération** : en attente d'abord, les plus confirmés en tête (RG07). Actions : valider et appliquer dans le brouillon, noter comme reporté à la main, fusionner les doublons, valider sans appliquer, rejeter.
+2. **Brouillon** : à la première validation, la version publiée est copiée dans une nouvelle version non publiée (identifiants GTFS conservés, donc les prix signalés restent attachés). Les validations suivantes vont dans le même brouillon tant qu'il n'est pas publié.
+3. **Appliqué automatiquement** : arrêt mal placé (les arrêts du lieu, un par sens, sont déplacés ensemble) ; autre nom (alias de l'arrêt, trouvé par la recherche) ; arrêt manquant (inséré dans chaque trajet de la ligne là où il allonge le moins le trajet, refusé au-delà de 1 km de détour, temps interpolé selon la distance, H25) ; ligne disparue (retirée du brouillon).
+4. **À la main** : ligne modifiée et nouvelle ligne demandent une saisie ; l'administrateur retouche le brouillon dans l'admin, puis note le signalement comme reporté (sa note sert de texte au journal).
+5. **Publication** : comparaison avec la version publiée (arrêts, alias, lignes, trajets) et liste des nouvelles entrées du journal, puis publication. Une version publiée n'est plus modifiable dans l'admin. Le contributeur voit sa correction « corrigée sur la carte » une fois publiée.
+6. **Fusion** : le signalement le plus confirmé est gardé ; les auteurs et confirmations des doublons comptent pour lui, une fois par contributeur.
 
 ### F12 — Attribution et licence
 
@@ -287,11 +296,11 @@ Règles : RG11, RG14 et RG15. La mise en ligne se fait sur le dépôt public du 
 
 **Données de transport (versionnées)**
 
-- **DataVersion** — `id`, `source` (gtfs_2023 / communauté), `publiee_le`, `notes`
+- **DataVersion** — `id`, `source` (gtfs_2023 / communauté), `publiee_le`, `notes`. V1 : `copie_de` marque un brouillon de modération, copie d'une version publiée (F11)
 - **Agency** — `id`, `nom`, `type` (gbaka / woro-woro communal / voiture 6 places), `commune`
 - **Route** (ligne) — `id`, `gtfs_route_id`, `agency_id`, `nom_long`, `slug`, `type`, `couleur`, `statut` (active / à vérifier / supprimée), `derniere_confirmation`, `version_id`
 - **Stop** (arrêt) — `id`, `gtfs_stop_id`, `nom`, `position` (Point), `commune`, `slug`, `version_id`
-- **StopAlias** — `id`, `stop_id`, `alias`, `source` (usager / admin), `valide`
+- **StopAlias** — `id`, `stop_id`, `alias`, `source` (usager / admin), `valide`. V1 : un champ `alias` (liste) sur l'arrêt, rempli par les signalements validés (F8, F11) et pris en compte par la recherche de lieux
 - **Trip** — `id`, `route_id`, `direction`, `shape` (LineString), `intervalle_estime_s` (indicatif, non utilisé pour l'attente)
 - **StopTime** — `trip_id`, `stop_id`, `sequence`, `temps_depuis_depart_s`
 - **Place** (point d'intérêt) — `id`, `nom`, `categorie`, `position`, `source` (OSM)
@@ -302,9 +311,9 @@ Règles : RG11, RG14 et RG15. La mise en ligne se fait sur le dépôt public du 
 - **FareReport** — `id`, `user_id`, `route_id`, `depuis_stop_id`, `vers_stop_id`, `type_vehicule`, `depuis_lieu_id`, `vers_lieu_id` (course : lieux à la place de la ligne et des arrêts), `montant_fcfa`, `paye_le`, `statut` (non confirmé / confirmé / à vérifier / rejeté / supprimé)
 - **WaitReport** — `id`, `user_id`, `stop_id`, `route_id`, `direction`, `attente_min`, `signale_le`
 - **DurationReport** — `id`, `user_id`, `route_id`, `depuis_stop_id`, `vers_stop_id`, `monte_le`, `arrive_le`, `tranche`
-- **CorrectionReport** — `id`, `user_id`, `type`, `cible_id`, `geometrie`, `payload` (JSON), `statut`, `nb_confirmations`
+- **CorrectionReport** — `id`, `user_id`, `type`, `cible_id`, `geometrie`, `payload` (JSON), `statut`, `nb_confirmations`, `appliquee_dans` (version qui l'intègre), `fusionne_avec` (doublon)
 - **Confirmation** — `id`, `report_id`, `user_id`, `cree_le`
-- **ChangeLog** — `id`, `version_id`, `objet`, `objet_id`, `avant` (JSON), `apres` (JSON), `par`, `le`
+- **ChangeLog** — `id`, `version_id`, `objet`, `objet_id`, `avant` (JSON), `apres` (JSON), `par`, `le`. V1 : le journal des corrections de la version (`type`, `description`, `source` : n° du signalement, nombre de contributeurs, administrateur qui l'a validé, date), copié d'une version à la suivante ; le détail avant/après se lit dans la comparaison des versions
 
 **Évaluation**
 
@@ -337,7 +346,7 @@ Règles : RG11, RG14 et RG15. La mise en ligne se fait sur le dépôt public du 
 | POST | `/api/durations/` | Contributeur | Signaler une durée de trajet |
 | POST | `/api/corrections/` | Contributeur | Signaler une correction : `type` (arret_manquant, arret_deplace, nom_arret, ligne_inexistante, ligne_modifiee, nouvelle_ligne), cible `ligne` (id) ou `lieu` (slug d'arrêt), `position`, `nom`, `alias`, `description`, `vehicule`, `depart`, `arrivee`, `arrets` selon le type ; 20 par jour au plus, un doublon en attente est refusé (Hypothèse) |
 | GET | `/api/corrections/open/?ligne=&lieu=` | Public | Signalements en attente d'une ligne ou d'un lieu (sans cible : les nouvelles lignes proposées), sans leurs auteurs |
-| GET | `/api/corrections/mine/` | Contributeur | Ses signalements de correction des 90 derniers jours, avec leur statut |
+| GET | `/api/corrections/mine/` | Contributeur | Ses signalements de correction des 90 derniers jours, avec leur statut et `corrigee` (intégrés à la version publiée, F11) |
 | POST | `/api/corrections/{id}/confirm/` | Contributeur | Confirmer le signalement d'un autre contributeur, une fois |
 | GET | `/api/admin/queue/` | Admin | File de modération |
 | POST | `/api/admin/corrections/{id}/decision/` | Admin | Valider / fusionner / rejeter |
@@ -561,3 +570,4 @@ Estimations **(Hypothèse)**.
 | H22 | Le prix d'un taxi compteur suit la distance : Treichville → Plateau ≈ 2 000, → Cocody ≈ 3 000, → Grand-Bassam 6 000 à 8 500 FCFA ; Yopougon coûte environ le double à distance égale ; la route fait 1,3 fois la distance à vol d'oiseau | Comparer aux prix des taxis signalés par les usagers, commune par commune |
 | H23 | Pas de taxi compteur à Grand-Bassam : une course qui y part et y arrive se fait en woro-woro 4 places, 100 à 300 FCFA, sans négociation ; aucune course ne part de Bassam vers l'extérieur. Bassam = le rectangle lat 5,15–5,27, lon −3,83 à −3,65 (approximatif) | Tracer le contour réel de la commune ; vérifier les arrêts en bordure |
 | H24 | Tout le trajet à pied est proposé jusqu'à 1,5 km à vol d'oiseau (≈ 2 km par la route, × 1,3) ; un itinéraire en véhicule plus lent que la marche est retiré | Demander aux usagers à partir de quelle distance ils prennent un véhicule |
+| H25 | Un arrêt manquant signalé sur une ligne se place entre les deux arrêts consécutifs où il allonge le moins le trajet, dans chaque sens ; son temps depuis le départ est interpolé selon la distance | Vérifier chaque ajout dans la comparaison avant publication |

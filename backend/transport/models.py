@@ -4,6 +4,7 @@ Chaque version du jeu de données est complète et immuable une fois publiée : 
 version (F11). Le GTFS 2023 d'origine n'est jamais modifié ; les écarts sont dans `Correction`.
 """
 from django.contrib.gis.db import models
+from django.contrib.postgres.fields import ArrayField
 
 
 class DatasetVersion(models.Model):
@@ -14,6 +15,8 @@ class DatasetVersion(models.Model):
     cree_le = models.DateTimeField(auto_now_add=True)
     publiee = models.BooleanField(default=False)
     rapport = models.JSONField(default=dict, help_text="Rapport de qualité de l'import.")
+    copie_de = models.PositiveIntegerField(
+        null=True, blank=True, help_text="Brouillon de modération : numéro de la version copiée (F11).")
 
     def __str__(self):
         return f"v{self.numero} — {self.libelle}"
@@ -43,6 +46,8 @@ class Stop(models.Model):
     slug = models.SlugField(max_length=300, blank=True)
     position = models.PointField(srid=4326)
     commune = models.CharField(max_length=100, blank=True)
+    alias = ArrayField(models.CharField(max_length=100), default=list, blank=True,
+                       help_text="Autres noms usuels, signalés par les usagers (F8).")
 
     class Meta:
         unique_together = [("version", "gtfs_stop_id")]

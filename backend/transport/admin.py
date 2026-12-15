@@ -9,10 +9,20 @@ from .compare import compare
 admin.site.register(models.Agency)
 
 
+class BrouillonSeulement:
+    """Une version publiée est immuable (F11) : on ne retouche que les brouillons."""
+
+    def has_change_permission(self, request, obj=None):
+        return super().has_change_permission(request, obj) and not (obj and obj.version.publiee)
+
+    def has_delete_permission(self, request, obj=None):
+        return super().has_delete_permission(request, obj) and not (obj and obj.version.publiee)
+
+
 @admin.register(models.DatasetVersion)
 class DatasetVersionAdmin(admin.ModelAdmin):
-    list_display = ("numero", "libelle", "publiee", "cree_le")
-    readonly_fields = ("numero", "sha256_source", "cree_le", "publiee", "rapport")
+    list_display = ("numero", "libelle", "publiee", "copie_de", "cree_le")
+    readonly_fields = ("numero", "sha256_source", "cree_le", "publiee", "rapport", "copie_de")
     actions = ["publier"]
 
     @admin.action(description="Publier cette version (l'app l'utilise à la place de la précédente)")
@@ -31,6 +41,8 @@ class DatasetVersionAdmin(admin.ModelAdmin):
             return TemplateResponse(request, "admin/transport/publier.html", {
                 **self.admin_site.each_context(request), "title": f"Publier la version {v.numero} ?",
                 "version": v, "ancienne": old, "diff": compare(old, v) if old else None,
+                "journal": v.corrections.exclude(
+                    description__in=old.corrections.values("description") if old else []).order_by("cree_le"),
                 "action_checkbox_name": helpers.ACTION_CHECKBOX_NAME, "opts": self.model._meta,
             })
         with transaction.atomic():
@@ -46,13 +58,14 @@ class CorrectionAdmin(admin.ModelAdmin):
 
 
 @admin.register(models.Stop)
-class StopAdmin(admin.GISModelAdmin):
-    list_display = ("nom", "version")
-    search_fields = ("nom",)
+class StopAdmin(BrouillonSeulement, admin.GISModelAdmin):
+    list_display = ("nom", "alias", "version")
+    list_filter = ("version",)
+    search_fields = ("nom", "gtfs_stop_id")
 
 
 @admin.register(models.Route)
-class RouteAdmin(admin.ModelAdmin):
+class RouteAdmin(BrouillonSeulement, admin.ModelAdmin):
     list_display = ("nom", "agence", "statut", "version")
-    list_filter = ("statut", "agence__type")
+    list_filter = ("version", "statut", "agence__type")
     search_fields = ("nom",)

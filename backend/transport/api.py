@@ -177,8 +177,9 @@ def _places(version):
     places = {}
     for s in Stop.objects.filter(version=version).order_by("gtfs_stop_id"):
         p = places.setdefault(s.slug, {"slug": s.slug, "nom": s.nom, "commune": s.commune or None,
-                                       "arrets": [], "lignes": set()})
+                                       "arrets": [], "lignes": set(), "alias": []})
         p["arrets"].append(s)
+        p["alias"] += [a for a in s.alias if a not in p["alias"]]
         p["lignes"] |= served[s.pk]
     for p in places.values():
         p["lat"] = sum(s.position.y for s in p["arrets"]) / len(p["arrets"])
@@ -191,7 +192,7 @@ def places_resolve(request):
     """`?q=texte&lat=&lng=&limit=3` : au plus `limit` lieux (3 par défaut, 8 au plus) avec un score.
     Sans `q` mais avec `lat,lng` : les lieux desservis à moins de 2 km, du plus proche au plus loin.
 
-    Version simple de F2 : arrêts seulement, sans alias ni points d'intérêt ni LLM (étape 5). À score proche,
+    Version simple de F2 : arrêts et leurs alias signalés (F8), sans points d'intérêt ni LLM (étape 5). À score proche,
     le lieu le plus près de `lat,lng` passe devant ; un lieu sans ligne passe derrière.
     """
     v = resolve_version(request)
@@ -214,7 +215,7 @@ def places_resolve(request):
              "nb_lignes": len(p["lignes"]), "distance_m": round(d)} for d, p in near[:limit] if d <= NEAR_M]})
     found = []
     for p in _places(v).values():
-        score = _score(query, _norm(p["nom"]))
+        score = max(_score(query, _norm(n)) for n in [p["nom"], *p["alias"]])  # alias signalés (F8)
         if score < 0.6:
             continue
         # Un lieu sans ligne passe derrière ; à score égal, le plus desservi passe devant.
@@ -247,6 +248,7 @@ def place_detail(request, slug):
     first = stops_here[0]
     return Response({
         "slug": slug, "nom": first.nom, "commune": first.commune or None, "version": v.numero,
+        "alias": sorted({a for s in stops_here for a in s.alias}),
         "lat": sum(s.position.y for s in stops_here) / len(stops_here),
         "lon": sum(s.position.x for s in stops_here) / len(stops_here),
         "arrets": [{"id": s.pk, "lat": s.position.y, "lon": s.position.x} for s in stops_here],

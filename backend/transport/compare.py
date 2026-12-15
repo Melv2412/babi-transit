@@ -55,6 +55,12 @@ def compare(old, new):
                             if (d := distance_m(so[k].position, sn[k].position)) >= MOVE_THRESHOLD_M),
                            key=lambda x: -x["metres"]),
     }
+    alias = {}
+    for k in so.keys() & sn.keys():
+        for a in sn[k].alias:
+            if a not in so[k].alias:
+                alias.setdefault(sn[k].nom, set()).add(a)
+    arrets["alias"] = [{"nom": nom, "alias": sorted(a)} for nom, a in sorted(alias.items())]
 
     lignes = {
         "ajoutees": sorted(rn[k].nom for k in rn.keys() - ro.keys()),
@@ -91,6 +97,7 @@ def compare(old, new):
     resume = {
         "arrets_ajoutes": len(arrets["ajoutes"]), "arrets_supprimes": len(arrets["supprimes"]),
         "arrets_renommes": len(arrets["renommes"]), "arrets_deplaces": len(arrets["deplaces"]),
+        "arrets_avec_alias": len(arrets["alias"]),
         "lignes_ajoutees": len(lignes["ajoutees"]), "lignes_supprimees": len(lignes["supprimees"]),
         "lignes_modifiees": len(lignes["modifiees"]),
         "trajets_modifies": len(trajets), "trajets_ajoutes": len(trajets_ajoutes),

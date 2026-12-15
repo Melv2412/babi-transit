@@ -35,7 +35,7 @@ export default function MyCorrections() {
               <p className="font-medium">{c.resume}</p>
               <p className="truncate text-sm text-stone-600">{c.libelle}</p>
               <p className="text-xs text-stone-500">
-                {new Date(c.cree_le).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} · {STATUTS[c.statut]}
+                {new Date(c.cree_le).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} · {c.corrigee ? "corrigée sur la carte, merci !" : STATUTS[c.statut]}
                 {c.nb_confirmations > 0 ? ` · confirmée par ${c.nb_confirmations}` : ""}
               </p>
             </li>

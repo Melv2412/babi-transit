@@ -36,6 +36,7 @@ export default async function Page({ params }: PageProps<"/arret/[slug]">) {
       <header>
         <p className="text-sm text-stone-600">Arrêt{p.commune ? ` · ${p.commune}` : ""}</p>
         <h1 className="text-2xl font-bold">{p.nom}</h1>
+        {p.alias && p.alias.length > 0 && <p className="text-sm text-stone-600">Aussi appelé : {p.alias.join(", ")}</p>}
         <p className="text-sm text-stone-600">
           {p.arrets.length > 1 ? `${p.arrets.length} points d'arrêt (un par sens) · ` : ""}
           {usable.length} ligne{usable.length > 1 ? "s" : ""}
