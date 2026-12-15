@@ -7,9 +7,18 @@ type Search = { de?: string; dn?: string; vers?: string; vn?: string; a?: string
 
 export async function generateMetadata({ searchParams }: PageProps<"/itineraire">): Promise<Metadata> {
   const q = (await searchParams) as Search;
+  const title = q.dn && q.vn ? `${q.dn} → ${q.vn}` : "Itinéraire";
+  const description = "Itinéraire en gbaka et woro-woro à Abidjan : étapes, attente, durée et prix indicatifs.";
+  // F10 : aperçu lisible sur WhatsApp (titre, image du tracé).
+  const params = new URLSearchParams();
+  for (const k of ["de", "dn", "vers", "vn", "a"] as const) if (q[k]) params.set(k, q[k]);
+  const image = { url: `/itineraire/apercu?${params}`, width: 1200, height: 630, alt: title };
   return {
-    title: q.dn && q.vn ? `${q.dn} → ${q.vn}` : "Itinéraire",
+    title,
+    description,
     robots: { index: false },
+    openGraph: { title, description, images: [image], type: "website", siteName: "Babi Transit", locale: "fr_FR" },
+    twitter: { card: "summary_large_image", title, description, images: [image.url] },
   };
 }
 

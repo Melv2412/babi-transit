@@ -195,6 +195,8 @@ V1 : le service worker garde les pages, l'API et les tuiles de carte déjà vues
 
 - Bouton « Partager » : lien vers l'itinéraire (départ, destination, choix), avec aperçu lisible sur WhatsApp (titre, image de la carte).
 
+V1 : le bouton ouvre le partage du téléphone (WhatsApp, SMS…) ou copie le lien. La page d'itinéraire porte les balises Open Graph : titre « départ → destination » et une image 1200 × 630 générée par le serveur (`/itineraire/apercu`) avec le tracé du meilleur itinéraire (sans fond de carte), les véhicules, la durée et le prix.
+
 ### F11 — Administration et versionnage des données
 
 - File de modération triée par nombre de confirmations.
@@ -215,6 +217,8 @@ V1, dans l'admin Django :
 ### F12 — Attribution et licence
 
 - Pied de page et page « À propos » : données issues du GTFS Abidjan 2023 d'Ewarren et Digital Transport for Africa, licence CC BY-NC 4.0, données modifiées et enrichies par les usagers de Babi Transit.
+
+V1 : page `/a-propos` (sources des lignes, des temps et des prix, fond de carte OpenStreetMap, caractère indicatif, contribution, licence), liée depuis le pied de l'accueil et de la liste des lignes.
 
 ### F13 — Publication ouverte du jeu de données
 

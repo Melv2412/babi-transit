@@ -225,7 +225,10 @@ export default function Home({ initialDestination }: { initialDestination: Endpo
 
       <p className="mt-auto text-xs leading-relaxed text-stone-500">
         Informations indicatives : temps et attentes estimés, à vérifier sur place. Données : GTFS Abidjan 2023
-        (CC BY-NC 4.0), contributeurs OpenStreetMap.
+        (CC BY-NC 4.0), contributeurs OpenStreetMap.{" "}
+        <Link href="/a-propos" className="underline underline-offset-2">
+          À propos
+        </Link>
       </p>
     </main>
   );

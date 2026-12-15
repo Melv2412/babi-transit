@@ -10,6 +10,8 @@ export const metadata: Metadata = {
   title: { default: "Babi Transit : gbaka et woro-woro à Abidjan", template: "%s · Babi Transit" },
   description: "Trouve ton trajet en gbaka et en woro-woro à Abidjan : lignes, arrêts, attentes et temps estimés.",
   applicationName: "Babi Transit",
+  metadataBase: new URL(process.env.SITE_URL ?? "https://babi-transit.vercel.app"),
+  openGraph: { siteName: "Babi Transit", locale: "fr_FR", type: "website", images: ["/icon-512.png"] },
   appleWebApp: { capable: true, title: "Babi Transit", statusBarStyle: "default" },
 };
 
