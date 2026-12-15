@@ -1,0 +1,62 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<style>
+  .diff h2 { margin-top: 1.5em; }
+  .diff table { margin-bottom: 1em; }
+  .diff td, .diff th { padding: 4px 10px; vertical-align: top; }
+  .diff .vide { color: var(--body-quiet-color); }
+</style>
+<div class="diff">
+{% if not ancienne %}
+  <p>Aucune version précédente : c'est la première publication.</p>
+{% elif diff.identique %}
+  <p>La version {{ version.numero }} est identique à la version {{ ancienne.numero }}{% if ancienne.publiee %} (publiée){% endif %}.</p>
+{% else %}
+  <p>Différences de la version {{ ancienne.numero }}{% if ancienne.publiee %} (publiée actuellement){% endif %}
+     vers la version {{ version.numero }} — {{ version.libelle }}.</p>
+
+  <h2>Résumé</h2>
+  <table>
+    {% for k, n in diff.resume.items %}{% if n %}<tr><th>{{ k }}</th><td>{{ n }}</td></tr>{% endif %}{% endfor %}
+  </table>
+
+  {% if diff.arrets.renommes %}<h2>Arrêts renommés</h2><table>
+    {% for r in diff.arrets.renommes %}<tr><td>{{ r.avant }}</td><td>→ {{ r.apres }}</td></tr>{% endfor %}
+  </table>{% endif %}
+  {% if diff.arrets.deplaces %}<h2>Arrêts déplacés</h2><table>
+    {% for r in diff.arrets.deplaces %}<tr><td>{{ r.nom }}</td><td>{{ r.metres }} m</td></tr>{% endfor %}
+  </table>{% endif %}
+  {% if diff.arrets.ajoutes %}<h2>Arrêts ajoutés</h2><p>{{ diff.arrets.ajoutes|join:", " }}</p>{% endif %}
+  {% if diff.arrets.supprimes %}<h2>Arrêts supprimés</h2><p>{{ diff.arrets.supprimes|join:", " }}</p>{% endif %}
+
+  {% if diff.lignes.ajoutees %}<h2>Lignes ajoutées</h2><p>{{ diff.lignes.ajoutees|join:", " }}</p>{% endif %}
+  {% if diff.lignes.supprimees %}<h2>Lignes supprimées</h2><p>{{ diff.lignes.supprimees|join:", " }}</p>{% endif %}
+  {% if diff.lignes.modifiees %}<h2>Lignes modifiées</h2><table>
+    {% for l in diff.lignes.modifiees %}<tr><td>{{ l.ligne }}</td><td>
+      {% for champ, c in l.changements.items %}{{ champ }} : {{ c.avant }} → {{ c.apres }}<br>{% endfor %}</td></tr>{% endfor %}
+  </table>{% endif %}
+
+  {% if diff.trajets %}<h2>Trajets modifiés</h2>
+  <table>
+    <tr><th>Ligne et sens</th><th>Arrêts ajoutés</th><th>Arrêts retirés</th><th>Temps changés</th></tr>
+    {% for t in diff.trajets %}<tr>
+      <td>{{ t.ligne }} → {{ t.direction }}{% if t.ordre_change %}<br><strong>ordre des arrêts changé</strong>{% endif %}</td>
+      <td>{{ t.arrets_ajoutes|join:", "|default:"—" }}</td>
+      <td>{{ t.arrets_retires|join:", "|default:"—" }}</td>
+      <td>{% for c in t.temps_changes %}{{ c.arret }} : {{ c.avant }} → {{ c.apres }} min<br>{% empty %}—{% endfor %}</td>
+    </tr>{% endfor %}
+  </table>{% endif %}
+  {% if diff.trajets_ajoutes %}<h2>Trajets ajoutés</h2><p>{{ diff.trajets_ajoutes|join:", " }}</p>{% endif %}
+  {% if diff.trajets_supprimes %}<h2>Trajets supprimés</h2><p>{{ diff.trajets_supprimes|join:", " }}</p>{% endif %}
+{% endif %}
+
+<form method="post">{% csrf_token %}
+  <input type="hidden" name="{{ action_checkbox_name }}" value="{{ version.pk }}">
+  <input type="hidden" name="action" value="publier">
+  <input type="hidden" name="confirmer" value="1">
+  <p>Une fois publiée, l'application utilise la version {{ version.numero }} à la place de la version actuelle.</p>
+  <input type="submit" value="Publier la version {{ version.numero }}">
+  <a href="." class="button cancel-link">Annuler</a>
+</form>
+</div>
+{% endblock %}

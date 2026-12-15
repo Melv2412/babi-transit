@@ -1,0 +1,98 @@
+"""Modèle de données (cahier des charges §7.3), limité au réseau : versions, arrêts, lignes, trajets, passages.
+
+Chaque version du jeu de données est complète et immuable une fois publiée : une correction crée une nouvelle
+version (F11). Le GTFS 2023 d'origine n'est jamais modifié ; les écarts sont dans `Correction`.
+"""
+from django.contrib.gis.db import models
+
+
+class DatasetVersion(models.Model):
+    numero = models.PositiveIntegerField(unique=True)
+    libelle = models.CharField(max_length=200)
+    source = models.TextField(help_text="Origine des données et licence (attribution obligatoire).")
+    sha256_source = models.CharField(max_length=64, blank=True)
+    cree_le = models.DateTimeField(auto_now_add=True)
+    publiee = models.BooleanField(default=False)
+    rapport = models.JSONField(default=dict, help_text="Rapport de qualité de l'import.")
+
+    def __str__(self):
+        return f"v{self.numero} — {self.libelle}"
+
+
+class Agency(models.Model):
+    class Type(models.TextChoices):
+        GBAKA = "gbaka", "Gbaka"
+        WORO_COMMUNAL = "woro_communal", "Woro-woro communal (course, pas une ligne)"
+        VOITURE_6 = "voiture_6_places", "Voiture 6 places"
+        AUTRE = "autre", "Autre"
+
+    version = models.ForeignKey(DatasetVersion, on_delete=models.CASCADE, related_name="agences")
+    gtfs_id = models.CharField(max_length=100)
+    nom = models.CharField(max_length=200)
+    type = models.CharField(max_length=20, choices=Type.choices)
+
+    class Meta:
+        unique_together = [("version", "gtfs_id")]
+
+
+class Stop(models.Model):
+    version = models.ForeignKey(DatasetVersion, on_delete=models.CASCADE, related_name="arrets")
+    gtfs_stop_id = models.CharField(max_length=100)
+    nom = models.CharField(max_length=300)
+    # Slug du lieu (transport.slugs) : partagé par les arrêts de même nom proches (un par sens).
+    slug = models.SlugField(max_length=300, blank=True)
+    position = models.PointField(srid=4326)
+    commune = models.CharField(max_length=100, blank=True)
+
+    class Meta:
+        unique_together = [("version", "gtfs_stop_id")]
+        indexes = [models.Index(fields=["version", "slug"])]
+
+
+class Route(models.Model):
+    class Statut(models.TextChoices):
+        OK = "ok", "Utilisable"
+        A_VERIFIER = "a_verifier", "À vérifier (exclue du calcul d'itinéraire)"
+
+    version = models.ForeignKey(DatasetVersion, on_delete=models.CASCADE, related_name="lignes")
+    gtfs_id = models.CharField(max_length=100)
+    agence = models.ForeignKey(Agency, on_delete=models.CASCADE)
+    nom = models.CharField(max_length=300)
+    slug = models.SlugField(max_length=300, blank=True)
+    statut = models.CharField(max_length=12, choices=Statut.choices, default=Statut.OK)
+
+    class Meta:
+        unique_together = [("version", "gtfs_id")]
+        indexes = [models.Index(fields=["version", "slug"])]
+
+
+class Trip(models.Model):
+    ligne = models.ForeignKey(Route, on_delete=models.CASCADE, related_name="trajets")
+    gtfs_id = models.CharField(max_length=100)
+    direction = models.CharField(max_length=200, blank=True, help_text="Destination affichée (trip_headsign).")
+    shape = models.LineStringField(srid=4326, null=True, blank=True)
+    intervalle_estime_s = models.PositiveIntegerField(
+        null=True, blank=True, help_text="Indicatif, du GTFS ; non utilisé pour l'attente (H18).")
+
+    class Meta:
+        unique_together = [("ligne", "gtfs_id")]
+
+
+class StopTime(models.Model):
+    trajet = models.ForeignKey(Trip, on_delete=models.CASCADE, related_name="passages")
+    arret = models.ForeignKey(Stop, on_delete=models.CASCADE)
+    sequence = models.PositiveIntegerField()
+    temps_depuis_depart_s = models.IntegerField()
+
+    class Meta:
+        ordering = ["trajet", "sequence"]
+        unique_together = [("trajet", "sequence")]
+
+
+class Correction(models.Model):
+    """Journal des écarts entre le GTFS d'origine et la version publiée (obligation de la licence)."""
+    version = models.ForeignKey(DatasetVersion, on_delete=models.CASCADE, related_name="corrections")
+    type = models.CharField(max_length=40)
+    description = models.TextField()
+    source = models.TextField()
+    cree_le = models.DateTimeField(auto_now_add=True)

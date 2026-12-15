@@ -1,0 +1,19 @@
+# Secrets : jamais dans le dépôt (les variables vivent dans les projets Vercel)
+.env
+.env.*
+
+# Python
+__pycache__/
+*.pyc
+backend/staticfiles/
+
+# Node / Next (frontend/.gitignore complète)
+node_modules/
+.next/
+
+# Vercel
+.vercel/
+
+# Outils locaux
+.github/modernize/
+.qodo/

@@ -1,0 +1,225 @@
+[
+  {
+    "type": "rename_stop",
+    "from": "Cap Sud / Orca Deco",
+    "to": "Cap Sud",
+    "source": "Validé par l'auteur du PRD : même lieu, nom différent selon le sens dans le GTFS. Nom d'origine conservé dans le journal (futur alias, F2)."
+  },
+  {
+    "type": "rename_stop",
+    "from": "Grand Carrefour de Koumassi - Avant le feu",
+    "to": "Grand Carrefour de Koumassi",
+    "source": "Validé par l'auteur du PRD : même lieu, nom différent selon le sens dans le GTFS. Nom d'origine conservé dans le journal (futur alias, F2)."
+  },
+  {
+    "type": "rename_stop",
+    "from": "Grand Carrefour de Koumassi - Après le feu",
+    "to": "Grand Carrefour de Koumassi",
+    "source": "Validé par l'auteur du PRD : même lieu, nom différent selon le sens dans le GTFS. Nom d'origine conservé dans le journal (futur alias, F2)."
+  },
+  {
+    "type": "rename_stop",
+    "from": "Grand Carrefour Koumassi",
+    "to": "Grand Carrefour de Koumassi",
+    "source": "Validé par l'auteur du PRD : même lieu, nom différent selon la ligne dans le GTFS. Nom d'origine conservé dans le journal (futur alias, F2)."
+  },
+  {
+    "type": "rename_stop",
+    "from": "Carrefour Ancien Koumassi",
+    "to": "Ancien Koumassi",
+    "source": "Validé par l'auteur du PRD : même lieu, nom différent selon le sens dans le GTFS. Nom d'origine conservé dans le journal (futur alias, F2)."
+  },
+  {
+    "type": "add_missing_stop",
+    "route": "gbaka : Treichville Gare de Bassam ↔ Grand-Bassam",
+    "stop": "Station OLA",
+    "source": "Observation de terrain (auteur du PRD) : le gbaka vers Treichville traverse Grand-Bassam par les mêmes arrêts que vers Grand-Bassam, dans l'ordre inverse ; le GTFS ne les indique que vers Grand-Bassam. Durées recopiées de l'autre sens (H19)."
+  },
+  {
+    "type": "add_missing_stop",
+    "route": "gbaka : Treichville Gare de Bassam ↔ Grand-Bassam",
+    "stop": "Carrefour Chinois",
+    "source": "Observation de terrain (auteur du PRD) : le gbaka vers Treichville traverse Grand-Bassam par les mêmes arrêts que vers Grand-Bassam, dans l'ordre inverse ; le GTFS ne les indique que vers Grand-Bassam. Durées recopiées de l'autre sens (H19)."
+  },
+  {
+    "type": "add_missing_stop",
+    "route": "gbaka : Treichville Gare de Bassam ↔ Grand-Bassam",
+    "stop": "Supérette Azur",
+    "source": "Observation de terrain (auteur du PRD) : le gbaka vers Treichville traverse Grand-Bassam par les mêmes arrêts que vers Grand-Bassam, dans l'ordre inverse ; le GTFS ne les indique que vers Grand-Bassam. Durées recopiées de l'autre sens (H19)."
+  },
+  {
+    "type": "add_missing_stop",
+    "route": "gbaka : Treichville Gare de Bassam ↔ Grand-Bassam",
+    "stop": "Aquarium",
+    "source": "Observation de terrain (auteur du PRD) : le gbaka vers Treichville traverse Grand-Bassam par les mêmes arrêts que vers Grand-Bassam, dans l'ordre inverse ; le GTFS ne les indique que vers Grand-Bassam. Durées recopiées de l'autre sens (H19)."
+  },
+  {
+    "type": "add_missing_stop",
+    "route": "gbaka : Treichville Gare de Bassam ↔ Grand-Bassam",
+    "stop": "Les Rosiers",
+    "source": "Observation de terrain (auteur du PRD) : le gbaka vers Treichville traverse Grand-Bassam par les mêmes arrêts que vers Grand-Bassam, dans l'ordre inverse ; le GTFS ne les indique que vers Grand-Bassam. Durées recopiées de l'autre sens (H19)."
+  },
+  {
+    "type": "add_missing_stop",
+    "route": "gbaka : Treichville Gare de Bassam ↔ Grand-Bassam",
+    "stop": "Carrefour Goumba",
+    "source": "Observation de terrain (auteur du PRD) : le gbaka vers Treichville traverse Grand-Bassam par les mêmes arrêts que vers Grand-Bassam, dans l'ordre inverse ; le GTFS ne les indique que vers Grand-Bassam. Durées recopiées de l'autre sens (H19)."
+  },
+  {
+    "type": "add_missing_stop",
+    "route": "gbaka : Treichville Gare de Bassam ↔ Grand-Bassam",
+    "stop": "Carrefour Château",
+    "source": "Observation de terrain (auteur du PRD) : le gbaka vers Treichville traverse Grand-Bassam par les mêmes arrêts que vers Grand-Bassam, dans l'ordre inverse ; le GTFS ne les indique que vers Grand-Bassam. Durées recopiées de l'autre sens (H19)."
+  },
+  {
+    "type": "add_missing_stop",
+    "route": "gbaka : Treichville Gare de Bassam ↔ Grand-Bassam",
+    "stop": "Carrefour Mosquée",
+    "stop_id": "node/10614916037",
+    "source": "Observation de terrain (auteur du PRD) : le gbaka vers Treichville traverse Grand-Bassam par les mêmes arrêts que vers Grand-Bassam, dans l'ordre inverse ; le GTFS ne les indique que vers Grand-Bassam. Durées recopiées de l'autre sens (H19). Identifié par son id : un autre « Carrefour Mosquée » existe à Port-Bouët."
+  },
+  {
+    "type": "add_missing_stop",
+    "route": "gbaka : Treichville Gare de Bassam ↔ Grand-Bassam",
+    "stop": "Lavage",
+    "source": "Observation de terrain (auteur du PRD) : le gbaka vers Treichville traverse Grand-Bassam par les mêmes arrêts que vers Grand-Bassam, dans l'ordre inverse ; le GTFS ne les indique que vers Grand-Bassam. Durées recopiées de l'autre sens (H19)."
+  },
+  {
+    "type": "add_missing_stop",
+    "route": "gbaka : Treichville Gare de Bassam ↔ Grand-Bassam",
+    "stop": "Gendarmerie",
+    "source": "Observation de terrain (auteur du PRD) : le gbaka vers Treichville traverse Grand-Bassam par les mêmes arrêts que vers Grand-Bassam, dans l'ordre inverse ; le GTFS ne les indique que vers Grand-Bassam. Durées recopiées de l'autre sens (H19)."
+  },
+  {
+    "type": "add_missing_stop",
+    "route": "gbaka : Treichville Gare de Bassam ↔ Grand-Bassam",
+    "stop": "Lycee Moderne",
+    "source": "Observation de terrain (auteur du PRD) : le gbaka vers Treichville traverse Grand-Bassam par les mêmes arrêts que vers Grand-Bassam, dans l'ordre inverse ; le GTFS ne les indique que vers Grand-Bassam. Durées recopiées de l'autre sens (H19)."
+  },
+  {
+    "type": "add_missing_stop",
+    "route": "gbaka : Treichville Gare de Bassam ↔ Grand-Bassam",
+    "stop": "Top Bugbet",
+    "source": "Observation de terrain (auteur du PRD) : le gbaka vers Treichville traverse Grand-Bassam par les mêmes arrêts que vers Grand-Bassam, dans l'ordre inverse ; le GTFS ne les indique que vers Grand-Bassam. Durées recopiées de l'autre sens (H19)."
+  },
+  {
+    "type": "add_missing_stop",
+    "route": "gbaka : Treichville Gare de Bassam ↔ Grand-Bassam",
+    "stop": "Texaco",
+    "source": "Observation de terrain (auteur du PRD) : le gbaka vers Treichville traverse Grand-Bassam par les mêmes arrêts que vers Grand-Bassam, dans l'ordre inverse ; le GTFS ne les indique que vers Grand-Bassam. Durées recopiées de l'autre sens (H19)."
+  },
+  {
+    "type": "add_missing_stop",
+    "route": "gbaka : Treichville Gare de Bassam ↔ Grand-Bassam",
+    "stop": "Wassia",
+    "source": "Observation de terrain (auteur du PRD) : le gbaka vers Treichville traverse Grand-Bassam par les mêmes arrêts que vers Grand-Bassam, dans l'ordre inverse ; le GTFS ne les indique que vers Grand-Bassam. Durées recopiées de l'autre sens (H19)."
+  },
+  {
+    "type": "add_missing_stop",
+    "route": "gbaka : Treichville Gare de Bassam ↔ Grand-Bassam",
+    "stop": "Commissariat de Police de Grand-Bassam",
+    "source": "Observation de terrain (auteur du PRD) : le gbaka vers Treichville traverse Grand-Bassam par les mêmes arrêts que vers Grand-Bassam, dans l'ordre inverse ; le GTFS ne les indique que vers Grand-Bassam. Durées recopiées de l'autre sens (H19)."
+  },
+  {
+    "type": "add_missing_stop",
+    "route": "gbaka : Treichville Gare de Bassam ↔ Grand-Bassam",
+    "stop": "Station Total",
+    "source": "Observation de terrain (auteur du PRD) : le gbaka vers Treichville traverse Grand-Bassam par les mêmes arrêts que vers Grand-Bassam, dans l'ordre inverse ; le GTFS ne les indique que vers Grand-Bassam. Durées recopiées de l'autre sens (H19)."
+  },
+  {
+    "type": "add_missing_stop",
+    "route": "gbaka : Treichville Gare de Bassam ↔ Grand-Bassam",
+    "stop": "Gare Rond Point",
+    "source": "Observation de terrain (auteur du PRD) : le gbaka vers Treichville traverse Grand-Bassam par les mêmes arrêts que vers Grand-Bassam, dans l'ordre inverse ; le GTFS ne les indique que vers Grand-Bassam. Durées recopiées de l'autre sens (H19)."
+  },
+  {
+    "type": "mirror_stop",
+    "route": "gbaka : Treichville Gare de Bassam ↔ Grand-Bassam",
+    "stop": "Terminus Anani",
+    "source": "Validé par l'auteur du PRD : l'aller et le retour suivent la même route, sur deux voies côte à côte ; le GTFS n'indique cet arrêt que dans un sens. Ajouté en face dans l'autre sens, temps interpolé entre les arrêts voisins (H19)."
+  },
+  {
+    "type": "mirror_stop",
+    "route": "gbaka : Treichville Gare de Bassam ↔ Grand-Bassam",
+    "stop": "Maquis 5 sur 5",
+    "source": "Validé par l'auteur du PRD : l'aller et le retour suivent la même route, sur deux voies côte à côte ; le GTFS n'indique cet arrêt que dans un sens. Ajouté en face dans l'autre sens, temps interpolé entre les arrêts voisins (H19)."
+  },
+  {
+    "type": "mirror_stop",
+    "route": "gbaka : Treichville Gare de Bassam ↔ Grand-Bassam",
+    "stop": "Le Réservoir",
+    "source": "Validé par l'auteur du PRD : l'aller et le retour suivent la même route, sur deux voies côte à côte ; le GTFS n'indique cet arrêt que dans un sens. Ajouté en face dans l'autre sens, temps interpolé entre les arrêts voisins (H19)."
+  },
+  {
+    "type": "mirror_stop",
+    "route": "gbaka : Treichville Gare de Bassam ↔ Grand-Bassam",
+    "stop": "Univers des Meubles",
+    "source": "Validé par l'auteur du PRD : l'aller et le retour suivent la même route, sur deux voies côte à côte ; le GTFS n'indique cet arrêt que dans un sens. Ajouté en face dans l'autre sens, temps interpolé entre les arrêts voisins (H19)."
+  },
+  {
+    "type": "mirror_stop",
+    "route": "gbaka : Treichville Gare de Bassam ↔ Grand-Bassam",
+    "stop": "Solibra",
+    "source": "Validé par l'auteur du PRD : l'aller et le retour suivent la même route, sur deux voies côte à côte ; le GTFS n'indique cet arrêt que dans un sens. Ajouté en face dans l'autre sens, temps interpolé entre les arrêts voisins (H19)."
+  },
+  {
+    "type": "mirror_stop",
+    "route": "gbaka : Treichville Gare de Bassam ↔ Grand-Bassam",
+    "stop": "Feux Collège Autoroute",
+    "source": "Validé par l'auteur du PRD : l'aller et le retour suivent la même route, sur deux voies côte à côte ; le GTFS n'indique cet arrêt que dans un sens. Ajouté en face dans l'autre sens, temps interpolé entre les arrêts voisins (H19)."
+  },
+  {
+    "type": "mirror_stop",
+    "route": "gbaka : Treichville Gare de Bassam ↔ Grand-Bassam",
+    "stop": "Siège de Orange Côte d'Ivoire",
+    "source": "Validé par l'auteur du PRD : l'aller et le retour suivent la même route, sur deux voies côte à côte ; le GTFS n'indique cet arrêt que dans un sens. Ajouté en face dans l'autre sens, temps interpolé entre les arrêts voisins (H19)."
+  },
+  {
+    "type": "mirror_stop",
+    "route": "gbaka : Treichville Gare de Bassam ↔ Grand-Bassam",
+    "stop": "SICOMEX Marcory",
+    "source": "Validé par l'auteur du PRD : l'aller et le retour suivent la même route, sur deux voies côte à côte ; le GTFS n'indique cet arrêt que dans un sens. Ajouté en face dans l'autre sens, temps interpolé entre les arrêts voisins (H19)."
+  },
+  {
+    "type": "mirror_stop",
+    "route": "gbaka : Treichville Gare de Bassam ↔ Grand-Bassam",
+    "stop": "Ancien Feu",
+    "source": "Validé par l'auteur du PRD : l'aller et le retour suivent la même route, sur deux voies côte à côte ; le GTFS n'indique cet arrêt que dans un sens. Ajouté en face dans l'autre sens, temps interpolé entre les arrêts voisins (H19)."
+  },
+  {
+    "type": "mirror_stop",
+    "route": "gbaka : Treichville Gare de Bassam ↔ Grand-Bassam",
+    "stop": "Pinasse",
+    "source": "Validé par l'auteur du PRD : l'aller et le retour suivent la même route, sur deux voies côte à côte ; le GTFS n'indique cet arrêt que dans un sens. Ajouté en face dans l'autre sens, temps interpolé entre les arrêts voisins (H19)."
+  },
+  {
+    "type": "mirror_stop",
+    "route": "gbaka : Treichville Gare de Bassam ↔ Grand-Bassam",
+    "stop": "Carrefour Hôpital",
+    "source": "Validé par l'auteur du PRD : l'aller et le retour suivent la même route, sur deux voies côte à côte ; le GTFS n'indique cet arrêt que dans un sens. Ajouté en face dans l'autre sens, temps interpolé entre les arrêts voisins (H19)."
+  },
+  {
+    "type": "mirror_stop",
+    "route": "gbaka : Treichville Gare de Bassam ↔ Grand-Bassam",
+    "stop": "Carrefour Ecole",
+    "source": "Validé par l'auteur du PRD : l'aller et le retour suivent la même route, sur deux voies côte à côte ; le GTFS n'indique cet arrêt que dans un sens. Ajouté en face dans l'autre sens, temps interpolé entre les arrêts voisins (H19)."
+  },
+  {
+    "type": "mirror_stop",
+    "route": "gbaka : Treichville Gare de Bassam ↔ Grand-Bassam",
+    "stop": "Station Total Route de Bassam",
+    "source": "Validé par l'auteur du PRD : l'aller et le retour suivent la même route, sur deux voies côte à côte ; le GTFS n'indique cet arrêt que dans un sens. Ajouté en face dans l'autre sens, temps interpolé entre les arrêts voisins (H19)."
+  },
+  {
+    "type": "mirror_stop",
+    "route": "gbaka : Treichville Gare de Bassam ↔ Grand-Bassam",
+    "stop": "Afriquia",
+    "source": "Validé par l'auteur du PRD : l'aller et le retour suivent la même route, sur deux voies côte à côte ; le GTFS n'indique cet arrêt que dans un sens. Ajouté en face dans l'autre sens, temps interpolé entre les arrêts voisins (H19)."
+  },
+  {
+    "type": "mirror_stop",
+    "route": "gbaka : Treichville Gare de Bassam ↔ Grand-Bassam",
+    "stop": "Nourabel",
+    "source": "Validé par l'auteur du PRD : l'aller et le retour suivent la même route, sur deux voies côte à côte ; le GTFS n'indique cet arrêt que dans un sens. Ajouté en face dans l'autre sens, temps interpolé entre les arrêts voisins (H19)."
+  }
+]

@@ -1,0 +1,47 @@
+{
+  "description": "Trajets de référence du moteur (cahier, étape 2 : 30 trajets). Les valeurs attendues viennent du terrain (Docs/terrain-corridor.md) et des critères d'acceptation, jamais d'une sortie du moteur. Chaque trajet vérifie le premier itinéraire proposé. Durées en minutes ; null = pas de borne.",
+  "trajets": [
+    {
+      "id": "R01", "ca": "CA13, CA14",
+      "de": {"arret": "Les Rosiers"}, "vers": {"arret": "Grand Carrefour de Treichville"}, "heure": "05:10",
+      "attendu": {"vehicules": ["gbaka"], "avec_course": false, "attente_fourchette_min": [5, 10], "duree_totale_min": [40, 95]},
+      "source": "Terrain : arrivée à l'arrêt vers 5 h 10, attente 5 à 10 min, environ 45 min de trajet sans embouteillage, arrivée au Grand Feu entre 6 h 30 et 6 h 45. L'auteur du PRD juge 41 min possible (15/12/2026)."
+    },
+    {
+      "id": "R02", "ca": "CA14",
+      "de": {"arret": "Les Rosiers"}, "vers": {"arret": "Grand Carrefour de Treichville"}, "heure": "06:00",
+      "attendu": {"vehicules": ["gbaka"], "avec_course": false, "attente_fourchette_min": [10, 60], "duree_totale_min": [130, null]},
+      "source": "Terrain : départ entre 5 h 45 et 6 h, au moins 2 h de trajet ; attente 10 à 60 min de 6 h à 11 h 30. Confirmé par l'auteur du PRD le 15/12/2026 : le témoignage prime sur une estimation de 69 min."
+    },
+    {
+      "id": "R03", "ca": "CA14",
+      "de": {"arret": "Les Rosiers"}, "vers": {"arret": "Grand Carrefour de Treichville"}, "heure": "17:00",
+      "attendu": {"vehicules": ["gbaka"], "avec_course": false, "attente_fourchette_min": [10, 30]},
+      "source": "Terrain : vers Treichville de 17 h à 19 h, route lente, attente 10 à 30 min."
+    },
+    {
+      "id": "R04", "ca": "CA15",
+      "de": {"arret": "Grand Carrefour de Treichville"}, "vers": {"arret": "Les Rosiers"}, "heure": "17:00",
+      "attendu": {"vehicules": ["gbaka"], "avec_course": false, "attente_fourchette_min": [60, 120], "duree_totale_min": [180, null]},
+      "source": "Terrain : vers Grand-Bassam à partir de 17 h, jusqu'à 2 h d'attente puis au moins 2 h de route. Comparer à R03 : même heure, sens inverse, attente différente."
+    },
+    {
+      "id": "R05", "ca": "CA15",
+      "de": {"arret": "Grand Carrefour de Treichville"}, "vers": {"arret": "Les Rosiers"}, "heure": "14:30",
+      "attendu": {"vehicules": ["gbaka"], "avec_course": false, "attente_fourchette_min": null},
+      "source": "Terrain : vers Grand-Bassam de 14 h à 16 h, circulation correcte, attente non précisée : l'itinéraire doit le signaler."
+    },
+    {
+      "id": "R06", "ca": "CA15",
+      "de": {"arret": "Grand Carrefour de Treichville"}, "vers": {"arret": "Les Rosiers"}, "heure": "23:00",
+      "attendu": {"vehicules": ["gbaka"], "avec_course": false, "attente_fourchette_min": [5, 30]},
+      "source": "Terrain : vers Grand-Bassam de 22 h à minuit, route libre, attente 5 à 30 min."
+    },
+    {
+      "id": "R07", "ca": "CA16",
+      "de": {"arret": "Les Rosiers"}, "vers": {"position": [5.2917, -4.0058], "nom": "ESATIC"}, "heure": "05:10",
+      "attendu": {"vehicules": ["gbaka"], "avec_course": true, "course_min": [4, 10], "attente_fourchette_min": [5, 10]},
+      "source": "Terrain : descente au Grand Feu, puis taxi ou woro-woro intercommunal, course d'environ 6 min (10 min au plus), 500 ou 1 000 FCFA négociés."
+    }
+  ]
+}

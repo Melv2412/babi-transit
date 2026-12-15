@@ -1,0 +1,242 @@
+"""Tests du moteur sur de petits réseaux inventés, puis du chargement depuis la base et de l'API.
+
+Repères : à la latitude d'Abidjan, 0,01° de longitude ≈ 1 107 m ; 0,001° de latitude ≈ 111 m.
+"""
+from django.contrib.gis.geos import Point
+from django.test import SimpleTestCase, TestCase
+
+from transport.models import Agency, DatasetVersion, Route, Stop as StopRow, StopTime, Trip
+
+from . import engine, loader
+from .engine import Network, Pattern, Stop
+
+LAT = 5.30
+H = 3600
+
+
+def west_line():
+    """a -> b -> c vers l'ouest (vers Abidjan), 10 min entre deux arrêts."""
+    stops = [Stop(1, "A", LAT, -3.80), Stop(2, "B", LAT, -3.85), Stop(3, "C", LAT, -3.90)]
+    return stops, Pattern(10, "gbaka A-C", "gbaka", "C", [1, 2, 3], [0, 600, 1200])
+
+
+def kinds(itinerary):
+    return [s["type"] for s in itinerary["etapes"]]
+
+
+class DirectTrip(SimpleTestCase):
+    def setUp(self):
+        stops, line = west_line()
+        self.net = Network(stops, [line])
+
+    def test_direct(self):
+        [it] = self.net.route((LAT, -3.80), (LAT, -3.90), 5 * H)
+        self.assertEqual(it["correspondances"], 0)
+        self.assertEqual(kinds(it), ["attente", "vehicule"])  # marches de 0 m retirées
+        ride = it["etapes"][1]
+        self.assertEqual((ride["montee"]["nom"], ride["descente"]["nom"]), ("A", "C"))
+        self.assertEqual([s["nom"] for s in ride["arrets"]], ["A", "B", "C"])
+        # 05:00, vers l'ouest : attente 5 à 10 min, on compte le milieu (7 min 30).
+        self.assertEqual(it["etapes"][0]["fourchette_min"], [5, 10])
+        # Montée à 05:07:30, route libre : 20 min du GTFS × 1 à 1,4, on compte 1,2 (24 min).
+        self.assertEqual(ride["duree_source"], "temoignage")
+        self.assertEqual(ride["fourchette_duree_min"], [20, 28])
+        self.assertEqual(ride["duree_s"], 1440)
+        self.assertEqual(it["duree_s"], 450 + 1440)
+        self.assertEqual((it["depart"], it["arrivee"]), ("05:00", "05:31"))
+        self.assertFalse(it["duree_trajet_sans_information"])
+
+    def test_wait_and_duration_depend_on_time_slot(self):
+        [peak] = self.net.route((LAT, -3.80), (LAT, -3.90), 7 * H)
+        self.assertEqual(peak["etapes"][0]["fourchette_min"], [10, 60])
+        # Embouteillages du matin : « au moins 2 h » sur 33 min de GTFS, soit au moins × 3,6.
+        self.assertEqual(peak["etapes"][1]["fourchette_duree_min"], [72, None])
+        self.assertEqual(peak["duree_s"], 35 * 60 + 4320)
+
+    def test_duration_without_information(self):
+        # 17:00 vers l'ouest : route « lente », sans chiffre -> temps du GTFS, signalé.
+        [it] = self.net.route((LAT, -3.80), (LAT, -3.90), 17 * H)
+        ride = it["etapes"][1]
+        self.assertEqual(ride["duree_source"], "gtfs")
+        self.assertIsNone(ride["fourchette_duree_min"])
+        self.assertEqual(ride["duree_s"], 1200)
+        self.assertTrue(it["duree_trajet_sans_information"])
+
+    def test_slot_follows_boarding_time(self):
+        # Arrivée à l'arrêt à 05:40, montée à 05:47:30 : tranche des embouteillages (dès 5 h 45).
+        [it] = self.net.route((LAT, -3.80), (LAT, -3.90), 5 * H + 40 * 60)
+        self.assertEqual(it["etapes"][1]["fourchette_duree_min"], [72, None])
+
+    def test_walk_to_stop_and_from_stop(self):
+        # Départ 300 m au nord de A, arrivée 200 m au sud de C.
+        [it] = self.net.route((LAT + 0.0027, -3.80), (LAT - 0.0018, -3.90), 5 * H)
+        self.assertEqual(kinds(it), ["marche", "attente", "vehicule", "marche"])
+        self.assertAlmostEqual(it["etapes"][0]["distance_m"], 300, delta=5)
+        self.assertAlmostEqual(it["etapes"][-1]["distance_m"], 200, delta=5)
+
+    def test_nothing_within_reach(self):
+        self.assertEqual(self.net.route((LAT + 0.05, -3.80), (LAT, -3.90), 5 * H), [])
+
+    def test_cannot_ride_backwards(self):
+        # La ligne ne va que vers l'ouest : de C à A, rien.
+        self.assertEqual(self.net.route((LAT, -3.90), (LAT, -3.80), 5 * H), [])
+
+
+class Direction(SimpleTestCase):
+    def test_wait_depends_on_heading(self):
+        stops, west = west_line()
+        east = Pattern(10, "gbaka A-C", "gbaka", "A", [3, 2, 1], [0, 600, 1200])
+        net = Network(stops, [west, east])
+        # 13:00 : vers l'ouest, attente 5 à 30 min et route libre ;
+        # vers l'est, attente inconnue (valeur arbitraire, signalée) et « au moins 1 h 30 » (× 2,7).
+        [to_west] = net.route((LAT, -3.80), (LAT, -3.90), 13 * H)
+        [to_east] = net.route((LAT, -3.90), (LAT, -3.80), 13 * H)
+        self.assertEqual(to_west["etapes"][0]["fourchette_min"], [5, 30])
+        self.assertFalse(to_west["attente_sans_information"])
+        self.assertEqual(to_west["etapes"][1]["duree_s"], 1440)
+        self.assertIsNone(to_east["etapes"][0]["fourchette_min"])
+        self.assertTrue(to_east["attente_sans_information"])
+        self.assertEqual(to_east["duree_s"], engine.WAIT_UNKNOWN_MIN * 60 + 3240)
+
+
+class Transfer(SimpleTestCase):
+    def test_walk_between_two_lines(self):
+        stops, west = west_line()
+        # Ligne nord, qui part 166 m au nord de B.
+        stops += [Stop(4, "B nord", LAT + 0.0015, -3.85), Stop(5, "D", LAT + 0.10, -3.85)]
+        north = Pattern(20, "woro B-D", "voiture_6_places", "D", [4, 5], [0, 900])
+        net = Network(stops, [west, north])
+        results = net.route((LAT, -3.80), (LAT + 0.10, -3.85), 5 * H)
+        self.assertTrue(results)
+        it = results[0]
+        self.assertEqual(it["correspondances"], 1)
+        self.assertEqual(kinds(it), ["attente", "vehicule", "marche", "attente", "vehicule"])
+        walk = it["etapes"][2]
+        self.assertEqual((walk["de"]["nom"], walk["vers"]["nom"]), ("B", "B nord"))
+        self.assertAlmostEqual(walk["distance_m"], 166, delta=5)
+
+    def test_transfer_walk_limited(self):
+        stops, west = west_line()
+        # 600 m entre B et la ligne nord : plus que les 400 m permis entre deux lignes.
+        stops += [Stop(4, "B loin", LAT + 0.0054, -3.85), Stop(5, "D", LAT + 0.10, -3.85)]
+        north = Pattern(20, "woro B-D", "voiture_6_places", "D", [4, 5], [0, 900])
+        net = Network(stops, [west, north])
+        self.assertEqual(net.route((LAT, -3.80), (LAT + 0.10, -3.85), 5 * H), [])
+
+
+class FinalCourse(SimpleTestCase):
+    def setUp(self):
+        stops, line = west_line()
+        self.net = Network(stops, [line])
+
+    def test_course_when_destination_too_far_to_walk(self):
+        # Destination 1,1 km après C : trop loin à pied (800 m), assez près pour une course (1,5 km).
+        [it] = self.net.route((LAT, -3.80), (LAT, -3.91), 5 * H)
+        self.assertTrue(it["avec_course"])
+        course = it["etapes"][-1]
+        self.assertEqual(course["type"], "course")
+        self.assertEqual(course["de"]["nom"], "C")
+        self.assertTrue(course["prix_a_negocier"])
+        self.assertEqual(course["prix_fcfa"], [500, 1000])
+        self.assertEqual(course["duree_s"], engine.woro_s(course["distance_m"]))
+
+    def test_no_course_within_walking_distance(self):
+        # 750 m après C : on y va à pied, même si une course serait un peu plus rapide.
+        results = self.net.route((LAT, -3.80), (LAT, -3.90677), 5 * H)
+        self.assertEqual(len(results), 1)
+        self.assertFalse(results[0]["avec_course"])
+        self.assertAlmostEqual(results[0]["etapes"][-1]["distance_m"], 750, delta=5)
+
+    def test_beyond_course_range(self):
+        self.assertEqual(self.net.route((LAT, -3.80), (LAT, -3.93), 5 * H), [])
+
+
+class Hop(SimpleTestCase):
+    @staticmethod
+    def ride(seconds):
+        return {"type": "vehicule", "duree_s": seconds}
+
+    def test_short_ride_then_transfer(self):
+        self.assertTrue(engine.has_hop([self.ride(60), self.ride(1200)]))
+        self.assertTrue(engine.has_hop([self.ride(1200), self.ride(60)]))
+
+    def test_short_single_ride_is_fine(self):
+        self.assertFalse(engine.has_hop([self.ride(60)]))
+        self.assertFalse(engine.has_hop([self.ride(600), self.ride(1200)]))
+
+    def test_hop_avoided_when_possible(self):
+        # Deux façons d'aller de A à C : la ligne directe, ou un saut de 1 min jusqu'à A' puis une ligne plus rapide.
+        stops, direct = west_line()
+        stops += [Stop(6, "A'", LAT, -3.81)]  # 1,1 km : trop loin pour y aller à pied
+        hop = Pattern(30, "saut", "gbaka", "A'", [1, 6], [0, 60])
+        fast = Pattern(40, "rapide", "gbaka", "C", [6, 3], [0, 300])
+        net = Network(stops, [direct, hop, fast])
+        # Avec le saut : environ 22 min, contre 31,5 min en direct. Plus rapide, mais absurde.
+        results = net.route((LAT, -3.80), (LAT, -3.90), 5 * H)
+        self.assertEqual([r["etapes"][1]["ligne"] for r in results], ["gbaka A-C"])
+
+
+def make_dataset():
+    version = DatasetVersion.objects.create(numero=1, libelle="test", source="test")
+    gbaka = Agency.objects.create(version=version, gtfs_id="g", nom="Gbaka X", type=Agency.Type.GBAKA)
+    communal = Agency.objects.create(version=version, gtfs_id="w", nom="Woro-woro de Y", type=Agency.Type.WORO_COMMUNAL)
+    stops = [StopRow.objects.create(version=version, gtfs_stop_id=str(n), nom=nom, position=Point(lon, LAT))
+             for n, (nom, lon) in enumerate([("A", -3.80), ("B", -3.85), ("C", -3.90)])]
+
+    def line(agence, nom, statut=Route.Statut.OK):
+        route = Route.objects.create(version=version, gtfs_id=nom, agence=agence, nom=nom, statut=statut)
+        trip = Trip.objects.create(ligne=route, gtfs_id=nom, direction="C")
+        # Dans le désordre, pour vérifier que le chargement suit la séquence.
+        for seq in (2, 0, 1):
+            StopTime.objects.create(trajet=trip, arret=stops[seq], sequence=seq, temps_depuis_depart_s=seq * 600)
+        return route
+
+    line(gbaka, "gbaka ok")
+    line(gbaka, "gbaka à vérifier", Route.Statut.A_VERIFIER)
+    line(communal, "woro communal")
+    return version, stops
+
+
+class Loader(TestCase):
+    def test_only_usable_lines(self):
+        version, stops = make_dataset()
+        net = loader.build(version)
+        self.assertEqual([p.ligne for p in net.patterns], ["gbaka ok"])
+        self.assertEqual(net.patterns[0].stops, [s.pk for s in stops])
+        self.assertEqual(net.patterns[0].times, [0, 600, 1200])
+        self.assertEqual(len(net.stops), 3)
+
+    def test_published_version_wins(self):
+        old, _ = make_dataset()
+        DatasetVersion.objects.create(numero=2, libelle="brouillon", source="test")
+        self.assertEqual(loader.current_version().numero, 2)
+        old.publiee = True
+        old.save()
+        self.assertEqual(loader.current_version().numero, 1)
+
+
+class Api(TestCase):
+    url = "/api/itineraries/"
+
+    def setUp(self):
+        loader._cache.clear()
+
+    def test_bad_parameters(self):
+        r = self.client.get(self.url, {"from": "abc", "to": "5.3", "at": "25:00"})
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(set(r.json()["erreurs"]), {"from", "to", "at"})
+
+    def test_no_data(self):
+        r = self.client.get(self.url, {"from": "5.3,-3.8", "to": "5.3,-3.9", "at": "05:00"})
+        self.assertEqual(r.status_code, 503)
+
+    def test_itinerary(self):
+        make_dataset()
+        r = self.client.get(self.url, {"from": "5.3,-3.8", "to": "5.3,-3.9", "at": "05:00"})
+        self.assertEqual(r.status_code, 200)
+        body = r.json()
+        self.assertEqual(body["version"], 1)
+        self.assertIn("estimées", body["avertissement"])
+        [it] = body["itineraires"]
+        self.assertEqual(it["etapes"][1]["ligne"], "gbaka ok")
+        self.assertEqual(it["duree_s"], 450 + 1440)

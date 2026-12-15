@@ -1,0 +1,47 @@
+"""Construit le réseau du moteur depuis une version du jeu de données, et le garde en mémoire.
+
+Le réseau est rechargé quand la version publiée change (cahier §7.1). Tant qu'aucune version n'est publiée
+(développement), la plus récente est utilisée.
+"""
+import threading
+from collections import defaultdict
+
+from transport.models import Agency, DatasetVersion, Route, Stop as StopRow, StopTime, Trip
+
+from .engine import Network, Pattern, Stop
+
+_lock = threading.Lock()
+_cache = {}  # pk de version -> Network
+
+
+def current_version():
+    return (DatasetVersion.objects.filter(publiee=True).order_by("-numero").first()
+            or DatasetVersion.objects.order_by("-numero").first())
+
+
+def build(version):
+    stops = [Stop(s.pk, s.nom, s.position.y, s.position.x, s.slug) for s in StopRow.objects.filter(version=version)]
+    # Ni les lignes à vérifier ni le woro-woro communal (une course, pas une ligne : H16).
+    trips = (Trip.objects.filter(ligne__version=version, ligne__statut=Route.Statut.OK)
+             .exclude(ligne__agence__type=Agency.Type.WORO_COMMUNAL)
+             .select_related("ligne__agence").order_by("pk"))
+    seqs = defaultdict(list)
+    for trajet_id, arret_id, secs in (StopTime.objects.filter(trajet__in=trips).order_by("trajet_id", "sequence")
+                                      .values_list("trajet_id", "arret_id", "temps_depuis_depart_s")):
+        seqs[trajet_id].append((arret_id, secs))
+    patterns = [Pattern(t.ligne_id, t.ligne.nom, t.ligne.agence.type, t.direction,
+                        [s for s, _ in seqs[t.pk]], [x for _, x in seqs[t.pk]], slug=t.ligne.slug)
+                for t in trips if len(seqs[t.pk]) > 1]
+    return Network(stops, patterns)
+
+
+def network(version=None):
+    """(version, réseau) ; le réseau d'une version est construit une seule fois."""
+    version = version or current_version()
+    if version is None:
+        return None, None
+    with _lock:
+        if version.pk not in _cache:
+            _cache.clear()  # une seule version en mémoire : la mémoire du serveur gratuit est limitée
+            _cache[version.pk] = build(version)
+        return version, _cache[version.pk]

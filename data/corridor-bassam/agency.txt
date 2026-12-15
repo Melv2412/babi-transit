@@ -1,0 +1,9 @@
+agency_id,agency_name,agency_lang,agency_timezone,agency_url,agency_phone,agency_email,agency_fare_url
+Gbaka d'Adjamé,Gbaka d'Adjamé,,Africa/Abidjan,https://data-transport.org,,,
+Gbaka de Grand-Bassam,Gbaka de Grand-Bassam,,Africa/Abidjan,https://data-transport.org,,,
+Gbaka de Koumassi,Gbaka de Koumassi,,Africa/Abidjan,https://data-transport.org,,,
+Gbaka de Treichville,Gbaka de Treichville,,Africa/Abidjan,https://data-transport.org,,,
+Woro-woro Banalisé,Woro-woro Banalisé,,Africa/Abidjan,https://data-transport.org,,,
+Woro-woro de Bassam,Woro-woro de Bassam,,Africa/Abidjan,https://data-transport.org,,,
+Woro-woro de Koumassi,Woro-woro de Koumassi,,Africa/Abidjan,https://data-transport.org,,,
+Woro-woro de Port-Bouët,Woro-woro de Port-Bouët,,Africa/Abidjan,https://data-transport.org,,,

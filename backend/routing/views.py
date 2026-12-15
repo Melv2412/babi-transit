@@ -1,0 +1,57 @@
+"""GET /api/itineraries/?from=lat,lon&to=lat,lon&at=HH:MM (cahier §7.4).
+
+`from` et `to` sont des coordonnées : la résolution des lieux par leur nom vient à l'étape 5 (F2).
+`at` vaut l'heure actuelle à Abidjan s'il est absent.
+"""
+from django.utils import timezone
+from rest_framework.decorators import api_view
+from rest_framework.response import Response
+
+from .loader import network
+
+
+def parse_point(value):
+    lat, lon = (float(x) for x in value.split(","))
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        raise ValueError
+    return lat, lon
+
+
+def parse_clock(value):
+    h, m = (int(x) for x in value.split(":"))
+    if not (0 <= h < 24 and 0 <= m < 60):
+        raise ValueError
+    return h * 3600 + m * 60
+
+
+@api_view(["GET"])
+def itineraries(request):
+    params = request.query_params
+    errors = {}
+    try:
+        origin = parse_point(params.get("from", ""))
+    except ValueError:
+        errors["from"] = "attendu : latitude,longitude"
+    try:
+        destination = parse_point(params.get("to", ""))
+    except ValueError:
+        errors["to"] = "attendu : latitude,longitude"
+    try:
+        now = timezone.localtime()
+        at = parse_clock(params["at"]) if "at" in params else now.hour * 3600 + now.minute * 60
+    except ValueError:
+        errors["at"] = "attendu : HH:MM"
+    if errors:
+        return Response({"erreurs": errors}, status=400)
+
+    version, net = network()
+    if net is None:
+        return Response({"erreurs": {"donnees": "aucune version importée"}}, status=503)
+    results = net.route(origin, destination, at)
+    return Response({
+        "version": version.numero,
+        "avertissement": ("Attentes et durées estimées à partir d'un seul témoignage, par tranche horaire et par sens "
+                          "(duree_source « temoignage »). Sans information pour la tranche, le temps en véhicule est "
+                          "celui du GTFS 2023 (duree_source « gtfs ») : fixe à toute heure, il ignore les embouteillages."),
+        "itineraires": results,
+    })

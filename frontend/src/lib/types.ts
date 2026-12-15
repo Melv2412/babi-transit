@@ -1,0 +1,128 @@
+// Formes des réponses de l'API Django (cahier §7.4).
+
+export type Range = [number, number | null]; // [min, max] en minutes ; max null = « au moins min »
+
+export interface StopRef {
+  id: number;
+  slug: string;
+  nom: string;
+  lat: number;
+  lon: number;
+}
+
+export interface WalkStep {
+  type: "marche";
+  de: StopRef | null; // null : ton point de départ
+  vers: StopRef | null; // null : ta destination
+  distance_m: number;
+  duree_s: number;
+}
+
+export interface WaitStep {
+  type: "attente";
+  arret: StopRef;
+  duree_s: number;
+  fourchette_min: Range | null;
+  estimee: true;
+}
+
+export interface RideStep {
+  type: "vehicule";
+  vehicule: string;
+  ligne_id: number;
+  ligne: string;
+  ligne_slug: string;
+  direction: string;
+  montee: StopRef;
+  descente: StopRef;
+  arrets: StopRef[];
+  duree_s: number;
+  duree_source: "temoignage" | "gtfs";
+  fourchette_duree_min: Range | null;
+  estimee: true;
+}
+
+export interface CourseStep {
+  type: "course";
+  vehicule: string;
+  de: StopRef;
+  vers: null;
+  distance_m: number;
+  duree_s: number;
+  prix_fcfa: [number, number];
+  prix_a_negocier: boolean;
+  estimee: true;
+}
+
+export type Step = WalkStep | WaitStep | RideStep | CourseStep;
+
+export interface Itinerary {
+  duree_s: number;
+  depart: string;
+  arrivee: string;
+  correspondances: number;
+  avec_course: boolean;
+  attente_sans_information: boolean;
+  duree_trajet_sans_information: boolean;
+  etapes: Step[];
+}
+
+export interface ItinerariesResponse {
+  version: number;
+  avertissement: string;
+  itineraires: Itinerary[];
+}
+
+export interface Place {
+  slug: string;
+  nom: string;
+  commune: string | null;
+  lat: number;
+  lon: number;
+  nb_lignes: number;
+  score?: number;
+  distance_m?: number; // « Près de moi »
+}
+
+export interface Slot {
+  de: string;
+  a: string;
+  fourchette_min: Range | null;
+}
+
+export interface Direction {
+  direction: string;
+  intervalle_estime_s: number | null;
+  trace: [number, number][] | null; // [lon, lat]
+  arrets: { id: number; slug: string; nom: string; lon: number; lat: number; minutes: number }[];
+  tranches?: { attentes: Slot[]; durees: Slot[]; duree_gtfs_min: number };
+}
+
+export interface RouteDetail {
+  id: number;
+  slug: string;
+  nom: string;
+  type: string;
+  agence: string;
+  statut: string;
+  version: number;
+  tranches_source: string;
+  sens: Direction[];
+}
+
+export interface PlaceDetail {
+  slug: string;
+  nom: string;
+  commune: string | null;
+  lat: number;
+  lon: number;
+  arrets: { id: number; lat: number; lon: number }[];
+  lignes: { slug: string; nom: string; type: string; statut: string; directions: string[] }[];
+}
+
+/** Un point de départ ou d'arrivée, tel qu'il passe dans l'URL. */
+export interface Endpoint {
+  lat: number;
+  lon: number;
+  nom: string;
+}

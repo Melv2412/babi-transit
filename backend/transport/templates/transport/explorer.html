@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Babi Transit — Carte d'exploration</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<style>
+  :root {
+    --ink: #1d1b16; --muted: #6b6558; --line: #e4dfd3; --paper: #faf8f3;
+    --gbaka: #e0771b; --v6: #2f6db5; --woro: #8d877a; --alert: #c23a2b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink);
+         display: grid; grid-template-columns: 360px 1fr; height: 100vh; }
+  aside { background: var(--paper); border-right: 1px solid var(--line); overflow-y: auto; }
+  header { padding: 14px 16px 10px; border-bottom: 1px solid var(--line); position: sticky; top: 0;
+           background: var(--paper); z-index: 1; }
+  h1 { font-size: 16px; margin: 0 0 8px; letter-spacing: -.01em; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
+       margin: 16px 16px 6px; }
+  select, input { font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px;
+                  background: #fff; width: 100%; }
+  .row { display: flex; gap: 8px; }
+  .stats { color: var(--muted); font-size: 12px; margin-top: 8px; }
+  .stats b { color: var(--ink); font-weight: 600; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  .route { display: flex; align-items: center; gap: 8px; padding: 6px 16px; cursor: pointer; }
+  .route:hover, .route.on { background: #f0ece2; }
+  .swatch { width: 14px; height: 4px; border-radius: 2px; flex: none; }
+  .route .tag { margin-left: auto; font-size: 11px; color: var(--alert); white-space: nowrap; }
+  .t-gbaka { background: var(--gbaka); } .t-voiture_6_places { background: var(--v6); }
+  .t-woro_communal { background: repeating-linear-gradient(90deg, var(--woro) 0 4px, transparent 4px 7px); }
+  .t-autre { background: var(--woro); }
+  #detail { padding: 0 16px 16px; }
+  #detail h3 { font-size: 15px; margin: 12px 0 2px; }
+  #detail .sub { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+  .dir { margin: 10px 0 4px; font-weight: 600; }
+  ol.stops { margin: 0; padding: 0; list-style: none; border-left: 2px solid var(--line); margin-left: 6px; }
+  ol.stops li { padding: 2px 0 2px 12px; position: relative; cursor: pointer; display: flex; gap: 8px; }
+  ol.stops li::before { content: ""; position: absolute; left: -5px; top: 8px; width: 8px; height: 8px;
+                        border-radius: 50%; background: #fff; border: 2px solid var(--muted); }
+  ol.stops li:hover { background: #f0ece2; }
+  ol.stops .min { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .note { font-size: 12px; color: var(--muted); background: #fff; border: 1px solid var(--line);
+          border-radius: 6px; padding: 8px 10px; margin: 8px 0; }
+  .back { background: none; border: 0; color: var(--v6); cursor: pointer; padding: 10px 0 0; font: inherit; }
+  details { margin: 0 16px 16px; font-size: 12px; }
+  details li { padding: 4px 0; border-bottom: 1px solid var(--line); }
+  #map { height: 100vh; }
+  .legend { position: absolute; right: 12px; bottom: 28px; background: #fff; border-radius: 8px;
+            padding: 8px 10px; font-size: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.15); }
+  .legend div { display: flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .maplibregl-popup-content { font: 13px/1.4 system-ui, sans-serif; padding: 10px 12px; }
+  .maplibregl-popup-content ul li { padding: 2px 0; }
+</style>
+</head>
+<body>
+<aside>
+  <header>
+    <h1>Carte d'exploration</h1>
+    <div class="row">
+      <select id="version" aria-label="Version du jeu de données"></select>
+      <select id="type" aria-label="Type de ligne">
+        <option value="">Tous les types</option>
+        <option value="gbaka">Gbaka</option>
+        <option value="voiture_6_places">Voiture 6 places</option>
+        <option value="woro_communal">Woro-woro communal</option>
+      </select>
+    </div>
+    <div style="margin-top:8px"><input id="search" type="search" placeholder="Chercher un arrêt…"
+      aria-label="Chercher un arrêt"></div>
+    <div class="stats" id="stats"></div>
+  </header>
+  <div id="list"></div>
+  <div id="detail" hidden></div>
+</aside>
+<main style="position:relative">
+  <div id="map"></div>
+  <div class="legend">
+    <div><span class="swatch t-gbaka"></span>Gbaka</div>
+    <div><span class="swatch t-voiture_6_places"></span>Voiture 6 places</div>
+    <div><span class="swatch t-woro_communal"></span>Woro communal (à vérifier)</div>
+    <div><span class="dot" style="background:#1d1b16"></span>Arrêt</div>
+    <div><span class="dot" style="background:var(--alert)"></span>Arrêt sans ligne</div>
+  </div>
+</main>
+<script>
+const COLORS = { gbaka: "#e0771b", voiture_6_places: "#2f6db5", woro_communal: "#8d877a", autre: "#8d877a" };
+const TYPE_LABEL = { gbaka: "Gbaka", voiture_6_places: "Voiture 6 places",
+                     woro_communal: "Woro-woro communal", autre: "Autre" };
+const $ = (s) => document.querySelector(s);
+const el = (tag, props = {}, ...kids) => {
+  const n = Object.assign(document.createElement(tag), props);
+  for (const k of kids) n.append(k);
+  return n;
+};
+let version = null, versions = [], routesData = null, stopsData = null;
+const currentVersion = () => versions.find((v) => v.numero === version);
+
+const map = new maplibregl.Map({
+  container: "map",
+  style: {
+    version: 8,
+    sources: { osm: { type: "raster", tileSize: 256,
+      tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+      attribution: "© OpenStreetMap · Données : GTFS Abidjan 2023, Ewarren et Digital Transport for Africa (CC BY-NC 4.0), modifiées par Babi Transit" } },
+    layers: [{ id: "osm", type: "raster", source: "osm", paint: { "raster-saturation": -0.6, "raster-opacity": 0.85 } }],
+  },
+  center: [-3.88, 5.25], zoom: 11,
+});
+map.addControl(new maplibregl.NavigationControl(), "top-right");
+
+async function get(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`${url} : ${r.status}`);
+  return r.json();
+}
+const q = (extra = "") => `?version=${version}${extra}`;
+
+async function loadVersions() {
+  const vs = versions = await get("/api/versions/");
+  const sel = $("#version");
+  for (const v of vs) {
+    sel.append(el("option", { value: v.numero,
+      textContent: `v${v.numero}${v.publiee ? " (publiée)" : ""} — ${v.nb_corrections} corrections` }));
+  }
+  const published = vs.find((v) => v.publiee);
+  version = (published || vs[0]).numero;
+  sel.value = version;
+  sel.onchange = () => { version = +sel.value; loadAll(vs); };
+  $("#type").onchange = () => loadAll(vs);
+  loadAll(vs);
+}
+
+async function loadAll(vs) {
+  const type = $("#type").value;
+  [routesData, stopsData] = await Promise.all([
+    get("/api/routes/" + q(type ? `&type=${type}` : "")), get("/api/stops/" + q())]);
+  const v = vs.find((x) => x.numero === version);
+  const rap = v.rapport || {};
+  const isolated = stopsData.features.filter((f) => f.properties.nb_lignes === 0).length;
+  $("#stats").replaceChildren(
+    el("b", { textContent: routesData.features.length }), " lignes · ",
+    el("b", { textContent: stopsData.features.length }), " arrêts · ",
+    el("b", { textContent: isolated }), " sans ligne · ",
+    el("b", { textContent: (rap.lignes_avec_arrets_omis_dans_un_sens || []).length }), " lignes asymétriques");
+  drawMap();
+  showList(v);
+}
+
+function drawMap() {
+  for (const id of ["routes-hl", "routes-dashed", "routes", "stops"]) if (map.getLayer(id)) map.removeLayer(id);
+  for (const id of ["routes", "stops"]) if (map.getSource(id)) map.removeSource(id);
+  map.addSource("routes", { type: "geojson", data: { type: "FeatureCollection",
+    features: routesData.features.filter((f) => f.geometry) } });
+  map.addSource("stops", { type: "geojson", data: stopsData });
+  const color = ["match", ["get", "type"], ...Object.entries(COLORS).flat(), "#8d877a"];
+  map.addLayer({ id: "routes", type: "line", source: "routes", filter: ["!=", ["get", "statut"], "a_verifier"],
+    paint: { "line-color": color, "line-width": 2.5, "line-opacity": 0.75 } });
+  map.addLayer({ id: "routes-dashed", type: "line", source: "routes", filter: ["==", ["get", "statut"], "a_verifier"],
+    paint: { "line-color": color, "line-width": 2, "line-opacity": 0.7, "line-dasharray": [2, 2] } });
+  map.addLayer({ id: "routes-hl", type: "line", source: "routes", filter: ["==", ["get", "id"], -1],
+    paint: { "line-color": color, "line-width": 6 } });
+  map.addLayer({ id: "stops", type: "circle", source: "stops",
+    paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 2, 15, 6],
+             "circle-color": ["case", ["==", ["get", "nb_lignes"], 0], "#c23a2b", "#1d1b16"],
+             "circle-stroke-color": "#fff", "circle-stroke-width": 1 } });
+}
+
+function showList(v) {
+  $("#detail").hidden = true;
+  const list = $("#list");
+  list.hidden = false;
+  list.replaceChildren();
+  const byType = {};
+  for (const f of routesData.features) (byType[f.properties.type] ||= []).push(f.properties);
+  for (const [type, rs] of Object.entries(byType)) {
+    list.append(el("h2", { textContent: `${TYPE_LABEL[type] || type} (${rs.length})` }));
+    const ul = el("ul");
+    for (const r of rs) {
+      const li = el("li", { className: "route", onclick: () => showRoute(r.id) },
+        el("span", { className: `swatch t-${r.type}` }), el("span", { textContent: r.nom }));
+      if (r.statut === "a_verifier") li.append(el("span", { className: "tag", textContent: "à vérifier" }));
+      li.onmouseenter = () => map.setFilter("routes-hl", ["==", ["get", "id"], r.id]);
+      li.onmouseleave = () => map.setFilter("routes-hl", ["==", ["get", "id"], -1]);
+      ul.append(li);
+    }
+    list.append(ul);
+  }
+  const asym = (v.rapport || {}).lignes_avec_arrets_omis_dans_un_sens || [];
+  list.append(el("h2", { textContent: "Qualité et corrections" }));
+  const d1 = el("details", {}, el("summary", { textContent: `Lignes avec des arrêts omis dans un sens (${asym.length})` }));
+  d1.append(el("ul", {}, ...asym.map((a) => el("li", { textContent: `${a.ligne} : ${a.arrets_absents_dans_un_sens} arrêt(s)` }))));
+  const d2 = el("details", {}, el("summary", { textContent: `Corrections de la version (${v.nb_corrections})` }));
+  d2.ontoggle = async () => {
+    if (!d2.open || d2.dataset.loaded) return;
+    const c = await get("/api/corrections/" + q());
+    d2.append(el("ul", {}, ...c.corrections.map((x) => el("li", { textContent: x.description, title: x.source }))));
+    d2.dataset.loaded = 1;
+  };
+  list.append(d1, d2);
+}
+
+async function showRoute(id) {
+  const r = await get(`/api/routes/${id}/`);
+  map.setFilter("routes-hl", ["==", ["get", "id"], id]);
+  const f = routesData.features.find((x) => x.id === id);
+  if (f && f.geometry) {
+    const b = new maplibregl.LngLatBounds();
+    f.geometry.coordinates.flat().forEach((c) => b.extend(c));
+    map.fitBounds(b, { padding: 60, duration: 800 });
+  }
+  const box = $("#detail");
+  $("#list").hidden = true;
+  box.hidden = false;
+  box.replaceChildren(
+    el("button", { className: "back", textContent: "← Toutes les lignes",
+      onclick: () => { map.setFilter("routes-hl", ["==", ["get", "id"], -1]); showList(currentVersion()); } }),
+    el("h3", { textContent: r.nom }),
+    el("div", { className: "sub", textContent: `${TYPE_LABEL[r.type]} · ${r.agence}` }));
+  if (r.statut === "a_verifier") {
+    box.append(el("div", { className: "note",
+      textContent: "Ligne à vérifier : woro-woro communal du GTFS, non utilisé pour les itinéraires." }));
+  }
+  box.append(el("div", { className: "note",
+    textContent: "Minutes depuis le départ, d'après le GTFS (arrêts à 0 s, sans attente). Ce ne sont pas des horaires." }));
+  for (const s of r.sens) {
+    box.append(el("div", { className: "dir", textContent: `Vers ${s.direction} · ${s.arrets.length} arrêts` }));
+    const ol = el("ol", { className: "stops" });
+    for (const a of s.arrets) {
+      ol.append(el("li", { onclick: () => map.flyTo({ center: [a.lon, a.lat], zoom: 16 }) },
+        el("span", { textContent: a.nom }), el("span", { className: "min", textContent: `${a.minutes} min` })));
+    }
+    box.append(ol);
+  }
+}
+
+map.on("click", "stops", async (e) => {
+  const s = await get(`/api/stops/${e.features[0].properties.id}/`);
+  const ul = el("ul", { style: "margin:6px 0 0;padding:0;list-style:none" });
+  for (const p of s.passages) {
+    ul.append(el("li", {},
+      el("span", { className: `swatch t-${p.type}`, style: "display:inline-block;margin-right:6px;vertical-align:middle" }),
+      `${p.ligne} → ${p.direction} (${p.minutes} min)`));
+  }
+  if (!s.passages.length) ul.append(el("li", { textContent: "Aucune ligne ne dessert cet arrêt dans cette version." }));
+  new maplibregl.Popup({ maxWidth: "360px" }).setLngLat(e.lngLat)
+    .setDOMContent(el("div", {}, el("b", { textContent: s.nom }), ul)).addTo(map);
+});
+for (const l of ["routes", "routes-dashed"]) {
+  map.on("click", l, (e) => {
+    if (!map.queryRenderedFeatures(e.point, { layers: ["stops"] }).length) showRoute(e.features[0].properties.id);
+  });
+}
+for (const l of ["stops", "routes", "routes-dashed"]) {
+  map.on("mouseenter", l, () => (map.getCanvas().style.cursor = "pointer"));
+  map.on("mouseleave", l, () => (map.getCanvas().style.cursor = ""));
+}
+
+$("#search").oninput = (e) => {
+  const t = e.target.value.trim().toLowerCase();
+  if (!stopsData || t.length < 2) return;
+  const hit = stopsData.features.find((f) => f.properties.nom.toLowerCase().includes(t));
+  if (hit) map.flyTo({ center: hit.geometry.coordinates, zoom: 15 });
+};
+
+map.on("load", loadVersions);
+</script>
+</body>
+</html>

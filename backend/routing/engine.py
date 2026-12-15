@@ -1,0 +1,331 @@
+"""Moteur d'itinéraire (cahier F3 et §8.1) : RAPTOR, un tour par montée dans un véhicule.
+
+Indépendant de la base : `Network` reçoit des arrêts et des « motifs » (un sens d'une ligne, arrêts dans l'ordre
+avec le temps depuis le départ). `routing.loader` les construit depuis une version du jeu de données.
+
+Choix hérités du prototype (spike/routing.py), tous des hypothèses du cahier :
+- l'intervalle du GTFS est ignoré ; l'attente vient d'une table par tranche horaire et par sens (RG06, H18) ;
+- le temps en véhicule du GTFS est multiplié par un facteur par tranche de l'heure de montée et par sens, tiré du
+  même témoignage (H14), en attendant les durées signalées (F8) ;
+- les lignes de woro-woro communal ne sont pas chargées (une course, pas une ligne : H16) ;
+- la dernière étape peut être une course en woro-woro intercommunal (H15, H17).
+"""
+import collections
+import math
+from dataclasses import dataclass, field
+
+WALK_M_PER_S = 4.5 / 3.6
+ACCESS_M = 800            # marche max au départ et à l'arrivée (F3, H2)
+TRANSFER_M = 400          # marche max entre deux lignes (F3, H2)
+MAX_TRANSFERS = 3         # (F3)
+TRANSFER_PENALTY_S = 300  # sert à comparer les solutions, pas compté dans la durée (§8.1, H3)
+MIN_RIDE_S = 180          # un trajet plus court suivi d'une correspondance n'a pas de sens
+MAX_RESULTS = 3
+
+WORO_RANGE_M = 1500       # distance max d'une course depuis l'arrêt où l'on descend (H17)
+WORO_FIXED_S = 180        # trouver et négocier la course (H17)
+WORO_SPEED_M_S = 20 / 3.6  # 20 km/h en ville (H17)
+WORO_PRICE_FCFA = (500, 1000)  # terrain-corridor.md : course courte, prix négocié selon la distance (H15)
+
+# Attente (min, max) en minutes avant d'avoir une place, par tranche horaire (RG06) et par sens.
+# Un seul témoignage, sur le corridor Grand-Bassam <-> Treichville (H18). None = pas d'information.
+SLOTS = [(4, 6), (6, 12), (12, 16), (16, 20), (20, 22), (22, 24), (0, 4)]
+WAIT_TABLE = {
+    "ouest": [(5, 10), (10, 60), (5, 30), (10, 30), (5, 60), (60, 120), (120, 120)],  # vers Abidjan
+    "est": [(2, 60), (2, 60), None, (60, 120), None, (5, 30), (120, 120)],           # vers Grand-Bassam
+}
+WAIT_UNKNOWN_MIN = 15     # sans information : valeur arbitraire, signalée comme telle
+
+# Durée en véhicule : facteur (min, max) appliqué au temps du GTFS, par tranche de l'heure de montée et par sens.
+# Même témoignage (Docs/terrain-corridor.md). Repère : Rosiers -> Grand Feu = 33 min dans le GTFS.
+# max None = « au moins ». Tranche absente = pas d'information : temps du GTFS, signalé comme tel.
+FREE = (1.0, 1.4)         # route libre : GTFS (33 min) à « environ 45 min sans embouteillage » (≈ 1,36)
+DURATION_TABLE = {
+    "ouest": [  # vers Abidjan (Bassam -> Treichville)
+        (4.5, 5.5, FREE),              # 4 h 30 à 5 h 30 : route libre
+        (5.75, 11.5, (3.6, None)),     # départ dès 5 h 45 : au moins 2 h ; 8 h 40 -> 11 h 45 ; bouchons jusqu'à 11 h 30
+        (12, 16, FREE),                # route libre
+        # 17 h à 19 h : « lente », sans chiffre -> pas d'information
+        (20, 22, FREE),
+        (22, 24, FREE), (0, 4.5, FREE),  # route libre, véhicules rares
+    ],
+    "est": [  # vers Grand-Bassam (Treichville -> Bassam)
+        (5, 12, FREE),                 # route libre
+        (12, 14, (2.7, None)),         # au moins 1 h 30 de trajet
+        (14, 16, FREE),                # circulation correcte
+        (16, 21, (3.6, None)),         # au moins 2 h de route
+        (22, 24, FREE),                # route libre
+    ],
+}
+
+
+def distance_m(a, b):
+    """Distance à vol d'oiseau en mètres entre deux (lat, lon) ; précise à mieux que 1 % sous 20 km."""
+    x = math.radians(b[1] - a[1]) * math.cos(math.radians((a[0] + b[0]) / 2))
+    return 6371000 * math.hypot(x, math.radians(b[0] - a[0]))
+
+
+def walk_s(meters):
+    return round(meters / WALK_M_PER_S)
+
+
+def woro_s(meters):
+    return round(WORO_FIXED_S + meters / WORO_SPEED_M_S)
+
+
+def wait_range(clock_s, heading):
+    """Fourchette d'attente (min, max) en minutes à l'heure donnée, ou None sans information."""
+    hour = (clock_s // 3600) % 24
+    for index, (start, end) in enumerate(SLOTS):
+        if start <= hour < end:
+            return WAIT_TABLE[heading][index]
+    return None
+
+
+def wait_s(clock_s, heading):
+    rng = wait_range(clock_s, heading)
+    return WAIT_UNKNOWN_MIN * 60 if rng is None else (rng[0] + rng[1]) * 30  # milieu, en secondes
+
+
+def duration_range(clock_s, heading):
+    """Facteur (min, max) sur le temps du GTFS pour une montée à cette heure, ou None sans information."""
+    hour = (clock_s % 86400) / 3600
+    for start, end, rng in DURATION_TABLE[heading]:
+        if start <= hour < end:
+            return rng
+    return None
+
+
+def _hhmm(hours):
+    return f"{int(hours) % 24:02d}:{round(hours % 1 * 60):02d}"
+
+
+def slot_tables(heading, gtfs_s):
+    """Attente et durée par tranche horaire pour un sens (page de ligne, F5). `gtfs_s` : durée du trajet complet."""
+    waits = [{"de": _hhmm(start), "a": _hhmm(end), "fourchette_min": list(rng) if rng else None}
+             for (start, end), rng in zip(SLOTS, WAIT_TABLE[heading])]
+    durations = [{"de": _hhmm(start), "a": _hhmm(end),
+                  "fourchette_min": [round(lo * gtfs_s / 60), None if hi is None else round(hi * gtfs_s / 60)]}
+                 for start, end, (lo, hi) in sorted(DURATION_TABLE[heading])]
+    return {"attentes": waits, "durees": durations, "duree_gtfs_min": round(gtfs_s / 60)}
+
+
+def duration_factor(clock_s, heading):
+    """Facteur retenu pour le calcul : le milieu de la fourchette, la borne basse si elle est seule, 1 sinon."""
+    rng = duration_range(clock_s, heading)
+    if rng is None:
+        return 1.0
+    return rng[0] if rng[1] is None else (rng[0] + rng[1]) / 2
+
+
+@dataclass
+class Stop:
+    id: int
+    nom: str
+    lat: float
+    lon: float
+    slug: str = ""  # slug du lieu (page /arret/<slug>)
+
+    @property
+    def pos(self):
+        return (self.lat, self.lon)
+
+
+@dataclass
+class Pattern:
+    """Un sens d'une ligne : arrêts dans l'ordre et temps depuis le départ, en secondes."""
+    ligne_id: int
+    ligne: str
+    vehicule: str
+    direction: str
+    stops: list
+    times: list
+    index_of: dict = field(default_factory=dict)
+    slug: str = ""  # slug de la ligne (page /ligne/<slug>)
+
+    def __post_init__(self):
+        for n, s in enumerate(self.stops):
+            self.index_of.setdefault(s, n)
+
+
+class Network:
+    def __init__(self, stops, patterns):
+        self.stops = {s.id: s for s in stops}
+        self.patterns = patterns
+        self.serving = collections.defaultdict(set)
+        for p, pattern in enumerate(patterns):
+            for s in pattern.stops:
+                self.serving[s].add(p)
+        # Grille d'environ 440 m pour ne pas comparer tous les arrêts deux à deux.
+        self.grid = collections.defaultdict(list)
+        for s in self.stops.values():
+            self.grid[self._cell(s.pos)].append(s.id)
+        self.walks = {s.id: self.near(s.pos, TRANSFER_M) for s in self.stops.values()}
+
+    @staticmethod
+    def _cell(pos):
+        return (int(pos[0] / 0.004), int(pos[1] / 0.004))
+
+    def near(self, pos, radius):
+        """[(arrêt, mètres)] à moins de `radius` mètres de `pos`."""
+        reach = int(radius / 440) + 1
+        cx, cy = self._cell(pos)
+        found = []
+        for i in range(cx - reach, cx + reach + 1):
+            for j in range(cy - reach, cy + reach + 1):
+                for s in self.grid.get((i, j), ()):
+                    d = distance_m(pos, self.stops[s].pos)
+                    if d <= radius:
+                        found.append((s, d))
+        return found
+
+    def heading(self, pattern, index):
+        """Sens du véhicule à partir de cet arrêt : vers l'ouest (Abidjan) ou vers l'est (Grand-Bassam).
+        Approximation propre au corridor : on compare la longitude du terminus à celle de l'arrêt."""
+        here, end = self.stops[pattern.stops[index]], self.stops[pattern.stops[-1]]
+        return "ouest" if end.lon < here.lon else "est"
+
+    def route(self, origin, destination, depart_s):
+        """Jusqu'à 3 itinéraires de `origin` à `destination` (lat, lon), départ à `depart_s` (secondes depuis minuit)."""
+        egress = {s: d for s, d in self.near(destination, ACCESS_M)}
+        best_ride, best_ready = {}, {}
+        ready = [{}]  # ready[k][arrêt] = (heure où l'on peut monter, origine)
+        rides = [{}]  # rides[k][arrêt] = (heure d'arrivée, motif, index montée, index descente, montée)
+        for s, d in self.near(origin, ACCESS_M):
+            ready[0][s] = (depart_s + walk_s(d), ("depart", d))
+            best_ready[s] = ready[0][s][0]
+        marked = set(ready[0])
+        found, with_woro = [], []
+
+        for k in range(1, MAX_TRANSFERS + 2):
+            previous, current, ridden = ready[k - 1], {}, {}
+            queue = {}
+            for s in marked:
+                for p in self.serving[s]:
+                    i = self.patterns[p].index_of[s]
+                    queue[p] = min(i, queue.get(p, i))
+            for p, first in queue.items():
+                pattern = self.patterns[p]
+                board = None  # (heure de départ de l'arrêt de montée, index de montée, facteur de durée)
+                for i in range(first, len(pattern.stops)):
+                    s = pattern.stops[i]
+                    here = None
+                    if board is not None:
+                        here = board[0] + round(board[2] * (pattern.times[i] - pattern.times[board[1]]))
+                        if here < best_ride.get(s, math.inf):
+                            best_ride[s] = here
+                            ridden[s] = (here, p, board[1], i, board)
+                    if s in marked and s in previous:
+                        at = previous[s][0]
+                        heading = self.heading(pattern, i)
+                        leaving = at + wait_s(at, heading)
+                        if board is None or leaving < here:
+                            board = (leaving, i, duration_factor(leaving, heading))
+
+            for s, ride in ridden.items():
+                for other, d in [(s, 0.0)] + [w for w in self.walks[s] if w[0] != s]:
+                    t = ride[0] + walk_s(d)
+                    if t < best_ready.get(other, math.inf):
+                        best_ready[other] = t
+                        current[other] = (t, ("correspondance" if other != s else "meme_arret", s, d))
+            rides.append(ridden)
+            ready.append(current)
+            marked = set(current)
+
+            ends = [(ride[0] + walk_s(egress[s]), s) for s, ride in ridden.items() if s in egress]
+            if ends:
+                arrival, stop = min(ends)
+                penalized = arrival + TRANSFER_PENALTY_S * (k - 1)
+                if all(penalized < other[0] for other in found):
+                    steps = self._steps(ready, rides, k, stop)
+                    steps.append(self._walk(self.stops[stop], None, egress[stop]))
+                    found.append((penalized, arrival - depart_s, k - 1, steps))
+            # Variante : finir en woro-woro quand la destination est trop loin à pied de l'arrêt (cahier §8.1).
+            far = []
+            for s, ride in ridden.items():
+                d = distance_m(self.stops[s].pos, destination)
+                if ACCESS_M < d <= WORO_RANGE_M:
+                    far.append((ride[0] + woro_s(d), s, d))
+            if far:
+                arrival, stop, d = min(far)
+                steps = self._steps(ready, rides, k, stop) + [self._woro(self.stops[stop], d)]
+                with_woro.append((arrival - depart_s, k - 1, steps))
+            if not marked:
+                break
+
+        results = [(duration, transfers, steps) for _, duration, transfers, steps in sorted(found, key=lambda f: f[0])]
+        # Une seule variante en woro-woro, et seulement si elle apporte quelque chose :
+        # plus rapide que la meilleure option sans course, ou avec moins de correspondances.
+        if with_woro:
+            best = min(with_woro, key=lambda r: (r[0], r[1]))
+            if not results or best[0] < min(r[0] for r in results) or best[1] < min(r[1] for r in results):
+                results.append(best)
+        sensible = [r for r in results if not has_hop(r[2])]
+        chosen = sorted(sensible or results, key=lambda r: (r[0], r[1]))[:MAX_RESULTS]
+        return [self._itinerary(depart_s, duration, transfers, steps) for duration, transfers, steps in chosen]
+
+    def _steps(self, ready, rides, k, stop):
+        steps = []
+        while True:
+            arrival, p, i, j, (leaving, _, _) = rides[k][stop]
+            pattern = self.patterns[p]
+            board_stop = self.stops[pattern.stops[i]]
+            heading = self.heading(pattern, i)
+            gtfs = pattern.times[j] - pattern.times[i]
+            factor = duration_range(leaving, heading)
+            steps.append({
+                "type": "vehicule", "vehicule": pattern.vehicule, "ligne_id": pattern.ligne_id,
+                "ligne": pattern.ligne, "ligne_slug": pattern.slug, "direction": pattern.direction,
+                "montee": self._stop(board_stop), "descente": self._stop(self.stops[stop]),
+                "arrets": [self._stop(self.stops[s]) for s in pattern.stops[i:j + 1]],
+                "duree_s": arrival - leaving, "estimee": True,
+                # « temoignage » : table par tranche et par sens (DURATION_TABLE) ; « gtfs » : pas d'information
+                # pour cette tranche, temps du GTFS, fixe à toute heure. « signalements » viendra avec F8.
+                "duree_source": "temoignage" if factor else "gtfs",
+                "fourchette_duree_min": [round(factor[0] * gtfs / 60),
+                                         None if factor[1] is None else round(factor[1] * gtfs / 60)] if factor else None,
+            })
+            k -= 1
+            at, source = ready[k][board_stop.id]
+            rng = wait_range(at, heading)
+            steps.append({"type": "attente", "arret": self._stop(board_stop), "duree_s": leaving - at,
+                          "fourchette_min": list(rng) if rng else None, "estimee": True})
+            if source[0] == "depart":
+                steps.append(self._walk(None, board_stop, source[1]))
+                break
+            kind, stop, d = source
+            if kind == "correspondance":
+                steps.append(self._walk(self.stops[stop], board_stop, d))
+        return steps[::-1]
+
+    @staticmethod
+    def _stop(s):
+        return {"id": s.id, "slug": s.slug, "nom": s.nom, "lat": s.lat, "lon": s.lon}
+
+    def _walk(self, frm, to, meters):
+        return {"type": "marche", "de": self._stop(frm) if frm else None, "vers": self._stop(to) if to else None,
+                "distance_m": round(meters), "duree_s": walk_s(meters)}
+
+    def _woro(self, frm, meters):
+        return {"type": "course", "vehicule": "woro_woro_intercommunal", "de": self._stop(frm), "vers": None,
+                "distance_m": round(meters), "duree_s": woro_s(meters), "estimee": True,
+                "prix_fcfa": list(WORO_PRICE_FCFA), "prix_a_negocier": True}
+
+    @staticmethod
+    def _itinerary(depart_s, duration, transfers, steps):
+        def clock(s):
+            return f"{(s // 3600) % 24:02d}:{(s % 3600) // 60:02d}"
+        return {
+            "duree_s": duration, "depart": clock(depart_s), "arrivee": clock(depart_s + duration),
+            "correspondances": transfers, "avec_course": any(s["type"] == "course" for s in steps),
+            "attente_sans_information": any(s["type"] == "attente" and s["fourchette_min"] is None for s in steps),
+            "duree_trajet_sans_information": any(s.get("duree_source") == "gtfs" for s in steps),
+            "etapes": [s for s in steps if not (s["type"] == "marche" and s["distance_m"] == 0)],
+        }
+
+
+def has_hop(steps):
+    """Vrai si un trajet en véhicule de moins de MIN_RIDE_S est suivi d'un autre véhicule : on attendrait
+    une place pour gagner quelques centaines de mètres."""
+    rides = [s for s in steps if s["type"] == "vehicule"]
+    return any(r["duree_s"] < MIN_RIDE_S for r in rides[:-1]) or (len(rides) > 1 and rides[-1]["duree_s"] < MIN_RIDE_S)

@@ -1,0 +1,58 @@
+from django.contrib.admin import helpers
+from django.contrib.gis import admin
+from django.db import transaction
+from django.template.response import TemplateResponse
+
+from . import models
+from .compare import compare
+
+admin.site.register(models.Agency)
+
+
+@admin.register(models.DatasetVersion)
+class DatasetVersionAdmin(admin.ModelAdmin):
+    list_display = ("numero", "libelle", "publiee", "cree_le")
+    readonly_fields = ("numero", "sha256_source", "cree_le", "publiee", "rapport")
+    actions = ["publier"]
+
+    @admin.action(description="Publier cette version (l'app l'utilise à la place de la précédente)")
+    def publier(self, request, queryset):
+        if queryset.count() != 1:
+            self.message_user(request, "Choisis une seule version à publier.", level="error")
+            return
+        v = queryset.get()
+        if v.publiee:
+            self.message_user(request, f"La version {v.numero} est déjà publiée.", level="warning")
+            return
+        if "confirmer" not in request.POST:
+            # F11 : comparer avec la version courante avant publication.
+            old = (models.DatasetVersion.objects.filter(publiee=True).first()
+                   or models.DatasetVersion.objects.filter(numero__lt=v.numero).order_by("-numero").first())
+            return TemplateResponse(request, "admin/transport/publier.html", {
+                **self.admin_site.each_context(request), "title": f"Publier la version {v.numero} ?",
+                "version": v, "ancienne": old, "diff": compare(old, v) if old else None,
+                "action_checkbox_name": helpers.ACTION_CHECKBOX_NAME, "opts": self.model._meta,
+            })
+        with transaction.atomic():
+            models.DatasetVersion.objects.exclude(pk=v.pk).update(publiee=False)
+            models.DatasetVersion.objects.filter(pk=v.pk).update(publiee=True)
+        self.message_user(request, f"Version {v.numero} publiée.")
+
+
+@admin.register(models.Correction)
+class CorrectionAdmin(admin.ModelAdmin):
+    list_display = ("description", "type", "version")
+    list_filter = ("version", "type")
+
+
+@admin.register(models.Stop)
+class StopAdmin(admin.GISModelAdmin):
+    list_display = ("nom", "version")
+    search_fields = ("nom",)
+
+
+@admin.register(models.Route)
+class RouteAdmin(admin.ModelAdmin):
+    list_display = ("nom", "agence", "statut", "version")
+    list_filter = ("statut", "agence__type")
+    search_fields = ("nom",)
