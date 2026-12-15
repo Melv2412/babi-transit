@@ -28,7 +28,7 @@ export function fcfa(n: number): string {
 const VEHICLES: Record<string, string> = {
   gbaka: "Gbaka",
   voiture_6_places: "Woro-woro",
-  woro_woro_intercommunal: "Woro-woro",
+  woro_woro_intercommunal: "Taxi compteur",
   woro_communal: "Woro-woro communal",
   autre: "Transport",
 };

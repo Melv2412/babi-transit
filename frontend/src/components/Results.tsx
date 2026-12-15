@@ -5,8 +5,8 @@ import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { totalText } from "./FarePrice";
 import ItineraryDetail from "./ItineraryDetail";
-import { encodePoint, lineName, minutes, nowHHMM, vehicle } from "@/lib/format";
-import type { Endpoint, ItinerariesResponse, Itinerary } from "@/lib/types";
+import { encodePoint, fcfa, lineName, meters, minutes, nowHHMM, vehicle } from "@/lib/format";
+import type { Endpoint, ItinerariesResponse, Itinerary, TaxiOption } from "@/lib/types";
 
 const MapView = dynamic(() => import("./MapView"), { ssr: false });
 
@@ -83,6 +83,7 @@ export default function Results({ from, to, at }: { from: Endpoint; to: Endpoint
               </p>
             )}
           </div>
+          {state.data.taxi && <TaxiCard taxi={state.data.taxi} />}
           <MapView
             points={[
               { ...from, color: "#2563eb", big: true },
@@ -105,14 +106,33 @@ export default function Results({ from, to, at }: { from: Endpoint; to: Endpoint
               </li>
             ))}
           </ol>
+          {state.data.taxi && <TaxiCard taxi={state.data.taxi} />}
           <p className="text-xs leading-relaxed text-stone-500">
             Temps et attentes estimés : un seul témoignage d&apos;usager sur le corridor Grand-Bassam ↔ Treichville, par
             tranche horaire et par sens. Ailleurs ou sans information pour l&apos;heure, le temps de trajet est celui du
-            GTFS 2023, qui ignore les embouteillages. Les prix arriveront avec les signalements des usagers.
+            GTFS 2023, qui ignore les embouteillages. Prix : signalés par les usagers, ou indicatifs en attendant.
           </p>
         </>
       )}
     </main>
+  );
+}
+
+/** Le trajet entier en taxi compteur : plus direct, plus cher, prix à négocier (H22). */
+function TaxiCard({ taxi }: { taxi: TaxiOption }) {
+  return (
+    <div className="rounded-2xl border border-violet-200 bg-violet-50 p-4">
+      <p className="font-medium text-violet-900">🚕 Tout le trajet en taxi compteur</p>
+      <p className="mt-1 text-sm text-stone-700">
+        Environ {minutes(taxi.duree_s)} hors embouteillages, {meters(taxi.distance_m)} par la route
+      </p>
+      <p className="text-sm text-stone-700">
+        <strong className="font-semibold text-stone-900">
+          {fcfa(taxi.prix_fcfa[0])} à {fcfa(taxi.prix_fcfa[1])} FCFA
+        </strong>{" "}
+        · à négocier · prix indicatif selon la distance
+      </p>
+    </div>
   );
 }
 
@@ -137,7 +157,7 @@ function Summary({ itinerary: it, onOpen }: { itinerary: Itinerary; onOpen: () =
             <span
               className={`rounded-lg px-2 py-0.5 font-medium ${s.type === "course" ? "bg-violet-100 text-violet-800" : s.vehicule === "gbaka" ? "bg-orange-100 text-orange-800" : "bg-green-100 text-green-800"}`}
             >
-              {s.type === "course" ? "Course woro" : `${vehicle(s.vehicule)} ${shortLine(s.ligne)}`}
+              {s.type === "course" ? "Taxi" : `${vehicle(s.vehicule)} ${shortLine(s.ligne)}`}
             </span>
           </span>
         ))}

@@ -145,6 +145,34 @@ class Transfer(SimpleTestCase):
         self.assertEqual(net.route((LAT, -3.80), (LAT + 0.10, -3.85), 5 * H), [])
 
 
+class TaxiPrice(SimpleTestCase):
+    """Courbe tirée des estimations de l'usager (terrain-corridor.md, H22)."""
+    TREICHVILLE, PLATEAU, COCODY = (5.300, -4.010), (5.322, -4.020), (5.350, -3.990)
+    BASSAM, YOPOUGON = (5.201, -3.738), (5.345, -4.075)
+
+    def central(self, a, b):
+        low, high = engine.taxi_price(a, b)
+        return (low + high) / 2
+
+    def test_matches_user_estimates(self):
+        self.assertAlmostEqual(self.central(self.TREICHVILLE, self.PLATEAU), 2000, delta=200)
+        self.assertAlmostEqual(self.central(self.TREICHVILLE, self.COCODY), 3000, delta=200)
+        self.assertTrue(6000 <= self.central(self.TREICHVILLE, self.BASSAM) <= 8500)
+        self.assertTrue(6000 <= self.central(self.YOPOUGON, self.COCODY) <= 8500)
+
+    def test_bounds(self):
+        self.assertEqual(engine.taxi_price(self.COCODY, self.COCODY)[0], 500)
+        self.assertEqual(engine.taxi_price(self.YOPOUGON, self.BASSAM)[1], 10000)
+        low, high = engine.taxi_price(self.TREICHVILLE, self.COCODY)
+        self.assertTrue(low < high and low % 100 == 0 and high % 100 == 0)
+
+    def test_whole_trip(self):
+        self.assertIsNone(Network.taxi(self.COCODY, (5.351, -3.990)))  # à pied
+        taxi = Network.taxi(self.TREICHVILLE, self.PLATEAU)
+        self.assertEqual(taxi["prix_fcfa"], list(engine.taxi_price(self.TREICHVILLE, self.PLATEAU)))
+        self.assertTrue(taxi["prix_a_negocier"])
+
+
 class FinalCourse(SimpleTestCase):
     def setUp(self):
         stops, line = west_line()
@@ -158,7 +186,7 @@ class FinalCourse(SimpleTestCase):
         self.assertEqual(course["type"], "course")
         self.assertEqual(course["de"]["nom"], "C")
         self.assertTrue(course["prix_a_negocier"])
-        self.assertEqual(course["prix_fcfa"], [500, 1000])
+        self.assertEqual(course["prix_fcfa"], list(engine.taxi_price((LAT, -3.90), (LAT, -3.91))))
         self.assertEqual(course["duree_s"], engine.woro_s(course["distance_m"]))
 
     def test_no_course_within_walking_distance(self):

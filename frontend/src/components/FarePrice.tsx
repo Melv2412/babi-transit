@@ -43,9 +43,9 @@ export function totalText(it: Itinerary): string {
   if (it.prix_total_fcfa == null && it.prix_indicatif_fcfa) {
     const [low, high] = it.prix_indicatif_fcfa;
     const range = low === high ? `${fcfa(low)} FCFA` : `${fcfa(low)} à ${fcfa(high)} FCFA`;
-    return it.prix_a_partir_de ? `À partir d’environ ${fcfa(low)} FCFA (course à négocier)` : `Environ ${range} au total`;
+    return it.prix_a_partir_de ? `À partir d’environ ${fcfa(low)} FCFA (taxi à négocier)` : `Environ ${range} au total`;
   }
-  if (it.prix_total_fcfa == null) return it.avec_course ? "Prix inconnu + course 500–1000 FCFA à négocier" : "Prix inconnu";
+  if (it.prix_total_fcfa == null) return it.avec_course ? "Prix inconnu + taxi à négocier" : "Prix inconnu";
   const total = `${fcfa(it.prix_total_fcfa)} FCFA`;
-  return it.prix_a_partir_de ? `À partir de ${total} (course à négocier)` : `${total} au total`;
+  return it.prix_a_partir_de ? `À partir de ${total} (taxi à négocier)` : `${total} au total`;
 }

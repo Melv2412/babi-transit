@@ -57,4 +57,5 @@ def itineraries(request):
                           "(duree_source « temoignage »). Sans information pour la tranche, le temps en véhicule est "
                           "celui du GTFS 2023 (duree_source « gtfs ») : fixe à toute heure, il ignore les embouteillages."),
         "itineraires": results,
+        "taxi": net.taxi(origin, destination),
     })

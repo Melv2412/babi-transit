@@ -9,7 +9,8 @@ Choix hérités du prototype (spike/routing.py), tous des hypothèses du cahier 
   même témoignage (H14), en attendant les durées signalées (F8) ;
 - les tables du témoignage (attente, durée, heures de service) ne valent que pour les lignes du corridor
   (`Pattern.temoignage`) ; ailleurs : pas d'information ;
-- la dernière étape peut être une course en woro-woro intercommunal (H15, H17).
+- la dernière étape peut être une course en woro-woro intercommunal, le taxi compteur (H15, H17) ; le trajet entier en
+  taxi compteur est proposé à part (`Network.taxi`).
 """
 import collections
 import math
@@ -26,7 +27,18 @@ MAX_RESULTS = 3
 WORO_RANGE_M = 1500       # distance max d'une course depuis l'arrêt où l'on descend (H17)
 WORO_FIXED_S = 180        # trouver et négocier la course (H17)
 WORO_SPEED_M_S = 20 / 3.6  # 20 km/h en ville (H17)
-WORO_PRICE_FCFA = (500, 1000)  # terrain-corridor.md : course courte, prix négocié selon la distance (H15)
+
+# Prix du taxi compteur (woro-woro intercommunal), négocié selon la distance (H15, H22). Points (km à vol d'oiseau,
+# FCFA) tirés des estimations de l'usager (terrain-corridor.md) : Treichville -> Plateau 2 000, -> Cocody 3 000,
+# -> Grand-Bassam 6 000 à 8 500. Au-delà du dernier point, même pente ; fourchette de ±20 %, de 500 à 10 000 FCFA.
+TAXI_POINTS = [(0, 500), (1, 750), (2.7, 2000), (6, 3000), (15, 4500), (32, 7250)]
+TAXI_MARGIN = 0.2
+TAXI_MIN_FCFA, TAXI_MAX_FCFA = 500, 10000
+TAXI_ROAD = 1.3  # distance par la route / à vol d'oiseau (Hypothèse)
+# Yopougon -> Cocody coûte 6 000 à 8 500 pour 9,4 km, deux fois la courbe : baie du Banco, embouteillages. Un seul
+# exemple (H22) : prix doublé quand une seule des deux extrémités est dans ce rectangle, qui approche Yopougon.
+YOPOUGON = ((5.31, 5.40), (-4.13, -4.045))  # (lat min, lat max), (lon min, lon max)
+TAXI_YOPOUGON = 2.0
 
 # Attente (min, max) en minutes avant d'avoir une place, par tranche horaire (RG06) et par sens.
 # Un seul témoignage, sur le corridor Grand-Bassam <-> Treichville (H18). None = pas d'information.
@@ -87,6 +99,24 @@ def walk_s(meters):
 
 def woro_s(meters):
     return round(WORO_FIXED_S + meters / WORO_SPEED_M_S)
+
+
+def in_yopougon(pos):
+    (lat0, lat1), (lon0, lon1) = YOPOUGON
+    return lat0 <= pos[0] <= lat1 and lon0 <= pos[1] <= lon1
+
+
+def taxi_price(a, b):
+    """Fourchette (min, max) en FCFA d'un taxi compteur de `a` à `b` (lat, lon), arrondie à 100 FCFA."""
+    km = distance_m(a, b) / 1000
+    (x0, y0), (x1, y1) = next(((p, q) for p, q in zip(TAXI_POINTS, TAXI_POINTS[1:]) if km <= q[0]),
+                              TAXI_POINTS[-2:])
+    central = y0 + (km - x0) * (y1 - y0) / (x1 - x0)
+    if in_yopougon(a) != in_yopougon(b):
+        central *= TAXI_YOPOUGON
+    low = min(TAXI_MAX_FCFA, max(TAXI_MIN_FCFA, round(central * (1 - TAXI_MARGIN), -2)))
+    high = min(TAXI_MAX_FCFA, max(low, round(central * (1 + TAXI_MARGIN), -2)))
+    return int(low), int(high)
 
 
 def wait_range(clock_s, heading):
@@ -273,7 +303,7 @@ class Network:
                     far.append((ride[0] + woro_s(d), s, d))
             if far:
                 arrival, stop, d = min(far)
-                steps = self._steps(ready, rides, k, stop) + [self._woro(self.stops[stop], d)]
+                steps = self._steps(ready, rides, k, stop) + [self._woro(self.stops[stop], d, destination)]
                 with_woro.append((arrival - depart_s, k - 1, steps))
             if not marked:
                 break
@@ -331,10 +361,20 @@ class Network:
         return {"type": "marche", "de": self._stop(frm) if frm else None, "vers": self._stop(to) if to else None,
                 "distance_m": round(meters), "duree_s": walk_s(meters)}
 
-    def _woro(self, frm, meters):
+    def _woro(self, frm, meters, destination):
         return {"type": "course", "vehicule": "woro_woro_intercommunal", "de": self._stop(frm), "vers": None,
                 "distance_m": round(meters), "duree_s": woro_s(meters), "estimee": True,
-                "prix_fcfa": list(WORO_PRICE_FCFA), "prix_a_negocier": True}
+                "prix_fcfa": list(taxi_price(frm.pos, destination)), "prix_a_negocier": True}
+
+    @staticmethod
+    def taxi(origin, destination):
+        """Le trajet entier en taxi compteur, ou None si l'on peut y aller à pied (H22)."""
+        d = distance_m(origin, destination)
+        if d <= ACCESS_M:
+            return None
+        return {"vehicule": "woro_woro_intercommunal", "distance_m": round(d * TAXI_ROAD),
+                "duree_s": woro_s(d * TAXI_ROAD), "estimee": True,
+                "prix_fcfa": list(taxi_price(origin, destination)), "prix_a_negocier": True}
 
     @staticmethod
     def _itinerary(depart_s, duration, transfers, steps):

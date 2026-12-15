@@ -77,6 +77,17 @@ export interface ItinerariesResponse {
   version: number;
   avertissement: string;
   itineraires: Itinerary[];
+  /** Le trajet entier en taxi compteur (woro-woro intercommunal), null si l'on peut y aller à pied. */
+  taxi?: TaxiOption | null;
+}
+
+export interface TaxiOption {
+  vehicule: string;
+  distance_m: number;
+  duree_s: number;
+  estimee: true;
+  prix_fcfa: [number, number];
+  prix_a_negocier: boolean;
 }
 
 export interface Place {
