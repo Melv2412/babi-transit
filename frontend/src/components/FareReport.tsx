@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useRef, useState } from "react";
+import NeedAccount from "./NeedAccount";
 import { deleteFare, sendFare, type Errors, type Sent } from "@/lib/fares";
 import { fcfa } from "@/lib/format";
 import { useSession } from "@/lib/session";
@@ -105,19 +105,10 @@ function Sheet({ target, close, onSent }: { target: FareTarget; close: () => voi
   if (user === undefined) return <>{header}<p className="p-4 text-sm text-stone-500">Chargement…</p></>;
 
   if (!user) {
-    const suite = encodeURIComponent(window.location.pathname + window.location.search);
     return (
       <>
         {header}
-        <div className="flex flex-col gap-3 p-4">
-          <p className="text-sm text-stone-700">Il faut un compte pour signaler un prix. C&apos;est rapide, et ça aide les autres passagers.</p>
-          <Link href={`/connexion?suite=${suite}`} className="rounded-xl bg-orange-600 px-4 py-3 text-center font-semibold text-white">
-            Me connecter
-          </Link>
-          <Link href={`/inscription?suite=${suite}`} className="text-center text-sm font-medium text-orange-700">
-            Créer un compte
-          </Link>
-        </div>
+        <NeedAccount action="signaler un prix" />
       </>
     );
   }

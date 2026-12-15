@@ -3,7 +3,7 @@ import { asUser, sameOrigin } from "@/lib/auth";
 
 // Les routes Django qui demandent un compte, appelées par le navigateur via /auth/api/… : le jeton reste
 // dans le cookie httpOnly et c'est ce serveur qui l'ajoute.
-const ALLOWED = /^fares(\/mine|\/\d+)?$/;
+const ALLOWED = /^(fares(\/mine|\/\d+)?|corrections(\/mine|\/\d+\/confirm)?)$/;
 
 async function proxy(request: NextRequest, ctx: RouteContext<"/auth/api/[...path]">) {
   const path = (await ctx.params).path.join("/");

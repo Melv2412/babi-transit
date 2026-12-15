@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import Corrections from "@/components/Corrections";
 import FarePrice from "@/components/FarePrice";
 import LineFareReport, { LastReport } from "@/components/LineFareReport";
 import LineMap from "@/components/LineMap";
@@ -80,6 +81,15 @@ export default async function Page({ params }: PageProps<"/ligne/[slug]">) {
       )}
 
       <LineFareReport ligne={r.id} nom={lineName(r.nom)} type={r.type} sens={r.sens} prix={r.prix} />
+
+      <Corrections
+        target={{
+          kind: "ligne",
+          ligne: r.id,
+          nom: `${vehicle(r.type)} ${lineName(r.nom)}`,
+          stops: r.sens.flatMap((s) => s.arrets.map((a) => ({ lat: a.lat, lon: a.lon }))),
+        }}
+      />
 
       <p className="text-xs leading-relaxed text-stone-500">
         {r.tranches_source} Sans information pour une tranche, le temps indiqué est celui du GTFS Abidjan 2023 (CC BY-NC

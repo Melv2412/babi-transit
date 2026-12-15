@@ -3,6 +3,7 @@ from django.urls import path
 from django.views.generic import TemplateView
 
 from comptes import views as comptes
+from corrections import views as corrections
 from prix import views as prix
 from routing import views as routing_views
 from transport import api
@@ -12,7 +13,10 @@ urlpatterns = [
     path("explorer/", TemplateView.as_view(template_name="transport/explorer.html"), name="explorer"),
     path("api/versions/", api.versions),
     path("api/versions/compare/", api.compare_versions),
-    path("api/corrections/", api.corrections),
+    path("api/corrections/", corrections.corrections),
+    path("api/corrections/open/", corrections.open_corrections),
+    path("api/corrections/mine/", corrections.my_corrections),
+    path("api/corrections/<int:pk>/confirm/", corrections.confirm),
     path("api/routes/", api.routes),
     path("api/routes/<int:pk>/", api.route_detail),
     path("api/routes/<slug:slug>/", api.route_detail),

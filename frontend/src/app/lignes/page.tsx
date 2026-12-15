@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import Corrections from "@/components/Corrections";
 import { lineName, vehicle } from "@/lib/format";
 import { backend } from "@/lib/server";
 
@@ -42,6 +43,7 @@ export default async function Page() {
           </ul>
         </section>
       ))}
+      <Corrections target={{ kind: "reseau" }} />
       <p className="text-xs text-stone-500">
         Les lignes à vérifier ne sont pas listées. Données : GTFS Abidjan 2023 (CC BY-NC 4.0).
       </p>

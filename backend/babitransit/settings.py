@@ -56,6 +56,7 @@ INSTALLED_APPS = [
     "rest_framework_simplejwt.token_blacklist",
     "comptes",
     "prix",
+    "corrections",
     "transport",
     "routing",
 ]

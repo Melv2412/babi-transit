@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import Corrections from "@/components/Corrections";
 import LineMap from "@/components/LineMap";
 import { encodePoint, lineName, vehicle } from "@/lib/format";
 import { backend } from "@/lib/server";
@@ -68,6 +69,8 @@ export default async function Page({ params }: PageProps<"/arret/[slug]">) {
           </p>
         )}
       </section>
+
+      <Corrections target={{ kind: "lieu", lieu: p.slug, nom: p.nom, lat: p.lat, lon: p.lon }} />
     </main>
   );
 }

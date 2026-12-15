@@ -190,3 +190,30 @@ export interface SegmentFare extends FareEstimate {
   depuis: { id: number; nom: string };
   vers: { id: number; nom: string };
 }
+
+/** Un signalement de correction (F8), tel que l'API le montre : sans son auteur. */
+export interface Correction {
+  id: number;
+  type: CorrectionType;
+  libelle: string;
+  resume: string;
+  description: string;
+  nb_confirmations: number;
+  cree_le: string;
+  statut: "en_attente" | "valide" | "fusionne" | "rejete";
+  position?: { lat: number; lon: number };
+}
+
+export type CorrectionType =
+  | "arret_manquant"
+  | "arret_deplace"
+  | "nom_arret"
+  | "ligne_inexistante"
+  | "ligne_modifiee"
+  | "nouvelle_ligne";
+
+/** Ce que l'on corrige : une ligne, un arrêt (lieu), ou le réseau (nouvelle ligne). */
+export type CorrectionTarget =
+  | { kind: "ligne"; ligne: number; nom: string; stops: { lat: number; lon: number }[] }
+  | { kind: "lieu"; lieu: string; nom: string; lat: number; lon: number }
+  | { kind: "reseau" };

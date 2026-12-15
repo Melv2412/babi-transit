@@ -181,6 +181,8 @@ Types :
 
 D'autres contributeurs peuvent **confirmer** un signalement en un clic.
 
+V1 : les signalements sont proposés depuis la page d'une ligne (arrêt manquant, trajet changé, ligne disparue), d'un arrêt (autre nom, mauvaise position) et de la liste des lignes (nouvelle ligne). L'administrateur les valide ou les rejette dans l'admin Django, les plus confirmés en tête (RG07) ; une correction validée est reportée à la main dans les corrections de l'import, puis une nouvelle version est publiée (RG08).
+
 ### F9 — PWA et hors ligne
 
 - Installable (manifeste, icônes, service worker).
@@ -333,8 +335,10 @@ Règles : RG11, RG14 et RG15. La mise en ligne se fait sur le dépôt public du 
 | DELETE | `/api/fares/{id}/` | Contributeur | Supprimer son signalement, pendant 1 h (RG13) |
 | POST | `/api/waits/` | Contributeur | Signaler un temps d'attente |
 | POST | `/api/durations/` | Contributeur | Signaler une durée de trajet |
-| POST | `/api/corrections/` | Contributeur | Signaler une correction |
-| POST | `/api/corrections/{id}/confirm/` | Contributeur | Confirmer un signalement |
+| POST | `/api/corrections/` | Contributeur | Signaler une correction : `type` (arret_manquant, arret_deplace, nom_arret, ligne_inexistante, ligne_modifiee, nouvelle_ligne), cible `ligne` (id) ou `lieu` (slug d'arrêt), `position`, `nom`, `alias`, `description`, `vehicule`, `depart`, `arrivee`, `arrets` selon le type ; 20 par jour au plus, un doublon en attente est refusé (Hypothèse) |
+| GET | `/api/corrections/open/?ligne=&lieu=` | Public | Signalements en attente d'une ligne ou d'un lieu (sans cible : les nouvelles lignes proposées), sans leurs auteurs |
+| GET | `/api/corrections/mine/` | Contributeur | Ses signalements de correction des 90 derniers jours, avec leur statut |
+| POST | `/api/corrections/{id}/confirm/` | Contributeur | Confirmer le signalement d'un autre contributeur, une fois |
 | GET | `/api/admin/queue/` | Admin | File de modération |
 | POST | `/api/admin/corrections/{id}/decision/` | Admin | Valider / fusionner / rejeter |
 | POST | `/api/admin/versions/publish/` | Admin | Publier une nouvelle version des données |

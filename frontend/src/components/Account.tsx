@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { logout, useSession } from "@/lib/session";
+import MyCorrections from "./MyCorrections";
 import MyFares from "./MyFares";
 
 export default function Account() {
@@ -31,6 +32,7 @@ export default function Account() {
         <Row label="Inscrit depuis le" value={since} />
       </dl>
       <MyFares />
+      <MyCorrections />
       <button
         type="button"
         disabled={busy}
