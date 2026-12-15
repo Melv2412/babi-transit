@@ -12,11 +12,11 @@ interface RouteFeature {
   properties: { slug: string; nom: string; type: string; statut: string };
 }
 
-const ORDER = ["gbaka", "voiture_6_places", "autre"];
+const ORDER = ["gbaka", "voiture_6_places", "woro_communal", "autre"];
 
 export default async function Page() {
   const data = await backend<{ features: RouteFeature[] }>("/api/routes/");
-  const lines = (data?.features ?? []).map((f) => f.properties).filter((p) => p.statut === "ok" && p.type !== "woro_communal");
+  const lines = (data?.features ?? []).map((f) => f.properties).filter((p) => p.statut === "ok");
   const groups = ORDER.map((type) => ({ type, lines: lines.filter((l) => l.type === type) })).filter((g) => g.lines.length);
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 px-4 py-4">

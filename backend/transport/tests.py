@@ -1,3 +1,5 @@
+from unittest import mock
+
 from django.contrib.gis.geos import Point
 from django.test import SimpleTestCase, TestCase
 
@@ -80,6 +82,7 @@ class PlacesApi(TestCase):
         self.assertEqual(sorted(ligne["directions"]), ["A", "B"])
         self.assertEqual(self.client.get("/api/stops/inconnu/").status_code, 404)
 
+    @mock.patch.object(api, "LIGNES_TEMOIGNAGE", {"r"})
     def test_route_by_slug(self):
         r = self.client.get("/api/routes/gbaka-a-b/").json()
         self.assertEqual([s["direction"] for s in r["sens"]], ["A", "B"])
@@ -87,3 +90,8 @@ class PlacesApi(TestCase):
         self.assertEqual(west["tranches"]["duree_gtfs_min"], 30)
         self.assertEqual(west["tranches"]["attentes"][0]["fourchette_min"], [5, 10])
         self.assertEqual(west["arrets"][1]["slug"], "grand-carrefour")
+
+    def test_route_without_testimony(self):
+        r = self.client.get("/api/routes/gbaka-a-b/").json()
+        self.assertNotIn("tranches", r["sens"][0])
+        self.assertIn("Pas encore de témoignage", r["tranches_source"])

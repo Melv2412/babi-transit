@@ -7,7 +7,8 @@ Choix hérités du prototype (spike/routing.py), tous des hypothèses du cahier 
 - l'intervalle du GTFS est ignoré ; l'attente vient d'une table par tranche horaire et par sens (RG06, H18) ;
 - le temps en véhicule du GTFS est multiplié par un facteur par tranche de l'heure de montée et par sens, tiré du
   même témoignage (H14), en attendant les durées signalées (F8) ;
-- les lignes de woro-woro communal ne sont pas chargées (une course, pas une ligne : H16) ;
+- les tables du témoignage (attente, durée, heures de service) ne valent que pour les lignes du corridor
+  (`Pattern.temoignage`) ; ailleurs : pas d'information ;
 - la dernière étape peut être une course en woro-woro intercommunal (H15, H17).
 """
 import collections
@@ -45,7 +46,7 @@ SERVICE_HOURS = {
 
 
 def in_service(vehicule, clock_s, heading):
-    hours = SERVICE_HOURS.get(vehicule, {}).get(heading)
+    hours = SERVICE_HOURS.get(vehicule, {}).get(heading) if heading else None
     if hours is None:
         return True
     hour = (clock_s % 86400) / 3600
@@ -90,6 +91,8 @@ def woro_s(meters):
 
 def wait_range(clock_s, heading):
     """Fourchette d'attente (min, max) en minutes à l'heure donnée, ou None sans information."""
+    if heading is None:
+        return None
     hour = (clock_s // 3600) % 24
     for index, (start, end) in enumerate(SLOTS):
         if start <= hour < end:
@@ -104,6 +107,8 @@ def wait_s(clock_s, heading):
 
 def duration_range(clock_s, heading):
     """Facteur (min, max) sur le temps du GTFS pour une montée à cette heure, ou None sans information."""
+    if heading is None:
+        return None
     hour = (clock_s % 86400) / 3600
     for start, end, rng in DURATION_TABLE[heading]:
         if start <= hour < end:
@@ -157,6 +162,7 @@ class Pattern:
     times: list
     index_of: dict = field(default_factory=dict)
     slug: str = ""  # slug de la ligne (page /ligne/<slug>)
+    temoignage: bool = True  # ligne couverte par le témoignage du corridor (transport.corridor)
 
     def __post_init__(self):
         for n, s in enumerate(self.stops):
@@ -195,8 +201,10 @@ class Network:
         return found
 
     def heading(self, pattern, index):
-        """Sens du véhicule à partir de cet arrêt : vers l'ouest (Abidjan) ou vers l'est (Grand-Bassam).
-        Approximation propre au corridor : on compare la longitude du terminus à celle de l'arrêt."""
+        """Sens du véhicule à partir de cet arrêt : vers l'ouest (Abidjan) ou vers l'est (Grand-Bassam), None hors
+        du corridor. Approximation propre au corridor : on compare la longitude du terminus à celle de l'arrêt."""
+        if not pattern.temoignage:
+            return None
         here, end = self.stops[pattern.stops[index]], self.stops[pattern.stops[-1]]
         return "ouest" if end.lon < here.lon else "est"
 

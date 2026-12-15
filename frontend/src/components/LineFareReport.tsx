@@ -17,7 +17,6 @@ export default function LineFareReport({ ligne, nom, type, sens, prix }: {
   const [from, setFrom] = useState(0);
   const [to, setTo] = useState(-1);
 
-  if (type === "woro_communal") return null;
   if (type === "voiture_6_places") {
     return (
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-white p-4">

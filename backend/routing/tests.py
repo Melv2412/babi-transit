@@ -2,6 +2,8 @@
 
 Repères : à la latitude d'Abidjan, 0,01° de longitude ≈ 1 107 m ; 0,001° de latitude ≈ 111 m.
 """
+from unittest import mock
+
 from django.contrib.gis.geos import Point
 from django.test import SimpleTestCase, TestCase
 
@@ -220,10 +222,11 @@ class Loader(TestCase):
     def test_only_usable_lines(self):
         version, stops = make_dataset()
         net = loader.build(version)
-        self.assertEqual([p.ligne for p in net.patterns], ["gbaka ok"])
+        self.assertEqual([p.ligne for p in net.patterns], ["gbaka ok", "woro communal"])
         self.assertEqual(net.patterns[0].stops, [s.pk for s in stops])
         self.assertEqual(net.patterns[0].times, [0, 600, 1200])
         self.assertEqual(len(net.stops), 3)
+        self.assertEqual([p.temoignage for p in net.patterns], [False, False])  # hors corridor
 
     def test_published_version_wins(self):
         old, _ = make_dataset()
@@ -249,6 +252,7 @@ class Api(TestCase):
         r = self.client.get(self.url, {"from": "5.3,-3.8", "to": "5.3,-3.9", "at": "05:00"})
         self.assertEqual(r.status_code, 503)
 
+    @mock.patch.object(loader, "LIGNES_TEMOIGNAGE", {"gbaka ok"})
     def test_itinerary(self):
         make_dataset()
         r = self.client.get(self.url, {"from": "5.3,-3.8", "to": "5.3,-3.9", "at": "05:00"})
@@ -259,3 +263,13 @@ class Api(TestCase):
         [it] = body["itineraires"]
         self.assertEqual(it["etapes"][1]["ligne"], "gbaka ok")
         self.assertEqual(it["duree_s"], 450 + 1440)
+        self.assertFalse(it["attente_sans_information"])
+
+    def test_itinerary_outside_corridor(self):
+        """Hors corridor : attente arbitraire signalée, temps du GTFS, proposé à toute heure."""
+        make_dataset()
+        [it] = self.client.get(self.url, {"from": "5.3,-3.8", "to": "5.3,-3.9", "at": "02:00"}).json()["itineraires"]
+        self.assertTrue(it["attente_sans_information"])
+        self.assertTrue(it["duree_trajet_sans_information"])
+        wait = next(s for s in it["etapes"] if s["type"] == "attente")
+        self.assertEqual(wait["duree_s"], engine.WAIT_UNKNOWN_MIN * 60)

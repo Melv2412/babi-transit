@@ -43,8 +43,6 @@ def resoudre(data):
     except Route.DoesNotExist:
         raise Refus({"ligne": "ligne inconnue"}, status.HTTP_404_NOT_FOUND)
     vehicule = ligne.agence.type
-    if vehicule == Agency.Type.WORO_COMMUNAL:
-        raise Refus({"ligne": "pas de prix par ligne pour un woro-woro communal (course)"})
     if vehicule == Agency.Type.VOITURE_6:
         return Troncon(ligne.gtfs_id), ligne, ligne.nom  # un prix par ligne (F4)
     depuis, vers = _entier(data, "depuis"), _entier(data, "vers")

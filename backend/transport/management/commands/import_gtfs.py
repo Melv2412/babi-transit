@@ -36,7 +36,7 @@ def agency_type(name):
         return Agency.Type.GBAKA
     if name.startswith("Woro-woro Banalisé"):
         return Agency.Type.VOITURE_6
-    if name.startswith("Woro-woro de "):
+    if name.startswith(("Woro-woro de ", "Woro-woro d'")):  # d'Abobo, d'Adjamé, d'Anyama, d'Attécoubé
         return Agency.Type.WORO_COMMUNAL
     return Agency.Type.AUTRE
 
@@ -133,8 +133,7 @@ class Command(BaseCommand):
         Route.objects.bulk_create([
             Route(version=version, gtfs_id=r["route_id"], agence=agency_objs[r["agency_id"]],
                   nom=r["route_long_name"], slug=line_slug[r["route_id"]],
-                  statut=(Route.Statut.A_VERIFIER
-                          if agency_objs[r["agency_id"]].type == Agency.Type.WORO_COMMUNAL else Route.Statut.OK))
+                  statut=Route.Statut.OK)  # woro-woro communaux compris : ils suivent des lignes (déc. 2026)
             for r in routes])
         route_pk = {r.gtfs_id: r.pk for r in Route.objects.filter(version=version)}
 

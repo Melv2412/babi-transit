@@ -201,7 +201,7 @@ class PrixTests(TestCase):
     # Tronçon, heure, droits
     def test_troncon_invalide(self):
         self.assertEqual(self.signaler(0, 300, de="B", a="A").status_code, 400)  # sens inverse
-        self.assertEqual(self.signaler(0, 300, ligne="w-1").status_code, 400)  # woro-woro communal
+        self.assertEqual(self.signaler(0, 300, ligne="w-1").status_code, 201)  # woro-woro communal : par tronçon
         self.c.force_authenticate(self.users[0])
         r = self.c.post("/api/fares/", {"ligne": 999999, "depuis": 1, "vers": 2, "montant_fcfa": 300}, format="json")
         self.assertEqual(r.status_code, 404)

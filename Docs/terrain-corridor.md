@@ -82,9 +82,9 @@ Intervalles non précisés : 5 h 30 à 6 h, 11 h 30 à 12 h, 16 h à 17 h, 19 h 
 | Ville | Type | Desserte | Prix |
 |---|---|---|---|
 | Les deux | Gbaka | public | à la gare : le prix du trajet ; en cours de route : peut dépendre de la montée et de la descente |
-| Abidjan | Woro-woro intercommunal, 4 places (rouge) | lignes entre communes, avec de très nombreux arrêts précis : on a l'impression qu'il dépose devant chez soi (correction de l'usager, déc. 2026) ; peut aussi faire une course dans une seule commune | selon la distance : environ 500 à 10 000 FCFA |
-| Abidjan | Woro-woro communal (jaune) | public ; reste dans sa commune ; le client donne sa destination (le GTFS le présente en 256 lignes fixes) | 100 à 300 FCFA selon le trajet |
-| Abidjan | Voiture 6 places | gare selon la commune, trajet fixe | fixe |
+| Abidjan | Woro-woro intercommunal = taxi compteur (orange) | pas de ligne : une course n'importe où, y compris dans une seule commune ; absent du GTFS (correction de l'usager, déc. 2026) | selon la distance : environ 500 à 10 000 FCFA |
+| Abidjan | Woro-woro communal (jaune) | public ; reste dans sa commune ; suit des lignes (correction de l'usager, déc. 2026). Décision : on garde les 256 lignes « Woro-woro de <commune> » du GTFS comme lignes communales | 100 à 300 FCFA selon le trajet |
+| Abidjan | Voiture 6 places (« woro-woro banalisé » du GTFS, 85 lignes) | lignes entre communes, gare selon la commune | 800, 1 000 ou 1 200 FCFA selon le trajet |
 | Bassam | Woro-woro 4 places (rouge) | public (des personnes aux trajets différents montent), mobile, sans gare | 100 à 300 FCFA selon le départ et la destination |
 
 Note : Treichville n'a pas de woro-woro communal ; on n'y trouve que des intercommunaux, qui y font aussi les courses dans la commune. Les communes qui en ont sont à vérifier une par une (H16).

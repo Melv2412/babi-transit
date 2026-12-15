@@ -6,8 +6,8 @@ from .calcul import Troncon
 
 VOITURE_6 = Agency.Type.VOITURE_6
 
-# Fourchette affichée tant qu'aucun signalement n'est retenu (terrain-corridor.md : 800, 1 000 ou 1 200 FCFA).
-PRIX_INDICATIF = {VOITURE_6: (800, 1200)}
+# Fourchette affichée tant qu'aucun signalement n'est retenu (terrain-corridor.md).
+PRIX_INDICATIF = {VOITURE_6: (800, 1200), Agency.Type.WORO_COMMUNAL: (100, 300)}
 
 
 def _indicatif(est, vehicule):

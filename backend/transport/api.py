@@ -16,6 +16,7 @@ from prix.affichage import prix_ligne
 from routing import engine
 
 from .compare import compare
+from .corridor import LIGNES_TEMOIGNAGE
 from .models import DatasetVersion, Route, Stop, StopTime, Trip
 
 
@@ -114,7 +115,7 @@ def route_detail(request, pk=None, slug=None):
                         "lon": p.arret.position.x, "lat": p.arret.position.y,
                         "minutes": round(p.temps_depuis_depart_s / 60, 1)} for p in passages],
         }
-        if len(passages) > 1:
+        if len(passages) > 1 and r.gtfs_id in LIGNES_TEMOIGNAGE:
             first, last = passages[0].arret.position, passages[-1].arret.position
             heading = "ouest" if last.x < first.x else "est"
             info["tranches"] = engine.slot_tables(heading, passages[-1].temps_depuis_depart_s)
@@ -122,7 +123,9 @@ def route_detail(request, pk=None, slug=None):
     return Response({"id": r.pk, "slug": r.slug, "nom": r.nom, "type": r.agence.type, "agence": r.agence.nom,
                      "statut": r.statut, "version": r.version.numero,
                      "tranches_source": ("Témoignage d'un usager du corridor Grand-Bassam ↔ Treichville, appliqué par "
-                                         "sens (vers l'ouest ou vers l'est) ; estimations en attendant les signalements."),
+                                         "sens (vers l'ouest ou vers l'est) ; estimations en attendant les signalements."
+                                         if r.gtfs_id in LIGNES_TEMOIGNAGE else
+                                         "Pas encore de témoignage sur l'attente et la durée pour cette ligne."),
                      "sens": sens, "prix": prix_ligne(r)})
 
 
