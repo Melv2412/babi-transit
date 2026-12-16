@@ -24,6 +24,8 @@ urlpatterns = [
     path("api/stops/<int:pk>/", api.stop_detail),
     path("api/stops/<slug:slug>/", api.place_detail),
     path("api/places/resolve/", api.places_resolve),
+    path("api/query/parse/", api.query_parse),
+    path("api/query/log/", api.query_log),
     path("api/itineraries/", routing_views.itineraries),
     path("api/auth/register/", comptes.Inscription.as_view()),
     path("api/auth/login/", comptes.Connexion.as_view()),

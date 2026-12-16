@@ -69,3 +69,18 @@ class RouteAdmin(BrouillonSeulement, admin.ModelAdmin):
     list_display = ("nom", "agence", "statut", "version")
     list_filter = ("version", "statut", "agence__type")
     search_fields = ("nom",)
+
+
+@admin.register(models.SearchLog)
+class SearchLogAdmin(admin.ModelAdmin):
+    """Journal de recherche (F2), en lecture seule."""
+    list_display = ("le", "requete", "methode", "choix")
+    list_filter = ("methode",)
+    search_fields = ("requete",)
+    readonly_fields = ("le", "requete", "methode", "propositions", "choix")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False

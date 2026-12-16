@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
+import { logChoice, looksLikePhrase, placeDetails, toEndpoint } from "@/lib/search";
 import type { Endpoint, Place } from "@/lib/types";
 
 interface Props {
@@ -9,10 +10,12 @@ interface Props {
   near?: Endpoint | null;
   autoFocus?: boolean;
   onSelect: (p: Endpoint) => void;
+  /** Saisie en forme de phrase (« de Yop Sicogi à l'ESATIC ») : propose de chercher le trajet entier. */
+  onPhrase?: (text: string) => void;
 }
 
-/** Champ texte avec suggestions de lieux (arrêts, F2 simple). */
-export default function PlaceSearch({ label, placeholder, near, autoFocus, onSelect }: Props) {
+/** Champ texte avec suggestions de lieux (F2) : arrêts du réseau et points d'intérêt (écoles, marchés, quartiers…). */
+export default function PlaceSearch({ label, placeholder, near, autoFocus, onSelect, onPhrase }: Props) {
   const id = useId();
   const [text, setText] = useState("");
   const [results, setResults] = useState<Place[] | null>(null);
@@ -43,12 +46,23 @@ export default function PlaceSearch({ label, placeholder, near, autoFocus, onSel
     };
   }, [text, near]);
 
-  const shown = text.trim().length >= 2 ? results : null;
+  const q = text.trim();
+  const shown = q.length >= 2 ? results : null;
+  const phrase = onPhrase && looksLikePhrase(q) ? q : null;
+  const count = (phrase ? 1 : 0) + (shown?.length ?? 0);
 
   function choose(p: Place) {
+    logChoice(q, "saisie", shown ?? [], p);
     setText(p.nom);
     setResults(null);
-    onSelect({ lat: p.lat, lon: p.lon, nom: p.nom });
+    onSelect(toEndpoint(p));
+  }
+
+  function pick(i: number) {
+    if (phrase && i === 0) {
+      setResults(null);
+      onPhrase?.(phrase);
+    } else if (shown) choose(shown[i - (phrase ? 1 : 0)]);
   }
 
   return (
@@ -64,44 +78,55 @@ export default function PlaceSearch({ label, placeholder, near, autoFocus, onSel
         value={text}
         placeholder={placeholder}
         role="combobox"
-        aria-expanded={!!shown?.length}
+        aria-expanded={count > 0}
         aria-controls={`${id}-list`}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
-          if (!shown?.length) return;
-          if (e.key === "ArrowDown") setActive((a) => Math.min(a + 1, shown.length - 1));
+          if (!count) return;
+          if (e.key === "ArrowDown") setActive((a) => Math.min(a + 1, count - 1));
           else if (e.key === "ArrowUp") setActive((a) => Math.max(a - 1, 0));
-          else if (e.key === "Enter") {
-            e.preventDefault();
-            choose(shown[active]);
-          } else return;
+          else if (e.key === "Enter") pick(Math.min(active, count - 1));
+          else return;
           e.preventDefault();
         }}
         className="w-full rounded-2xl border border-stone-300 bg-white px-4 py-3 text-lg shadow-sm outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-200"
       />
-      {shown && (
+      {(shown || phrase) && (
         <ul id={`${id}-list`} role="listbox" className="absolute z-20 mt-1 w-full overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-lg">
-          {shown.length === 0 && (
-            <li className="px-4 py-3 text-sm text-stone-500">
-              Aucun arrêt connu sous ce nom. Essaie un autre nom, ou choisis le point sur la carte.
-            </li>
-          )}
-          {shown.map((p, i) => (
-            <li key={p.slug} role="option" aria-selected={i === active}>
+          {phrase && (
+            <li role="option" aria-selected={active === 0}>
               <button
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={() => choose(p)}
-                className={`block w-full px-4 py-3 text-left ${i === active ? "bg-orange-50" : ""}`}
+                onClick={() => pick(0)}
+                className={`block w-full px-4 py-3 text-left ${active === 0 ? "bg-orange-50" : ""}`}
               >
-                <span className="font-medium">{p.nom}</span>
-                <span className="block text-xs text-stone-500">
-                  {p.commune ? `${p.commune} · ` : ""}
-                  {p.nb_lignes === 0 ? "aucune ligne connue" : p.nb_lignes === 1 ? "1 ligne" : `${p.nb_lignes} lignes`}
-                </span>
+                <span className="font-medium">🔎 Chercher le trajet « {phrase} »</span>
+                <span className="block text-xs text-stone-500">Départ et destination lus dans ta phrase</span>
               </button>
             </li>
-          ))}
+          )}
+          {shown?.length === 0 && !phrase && (
+            <li className="px-4 py-3 text-sm text-stone-500">
+              Aucun lieu connu sous ce nom. Essaie un autre nom, ou choisis le point sur la carte.
+            </li>
+          )}
+          {shown?.map((p, i) => {
+            const n = i + (phrase ? 1 : 0);
+            return (
+              <li key={p.slug ?? p.id} role="option" aria-selected={n === active}>
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => pick(n)}
+                  className={`block w-full px-4 py-3 text-left ${n === active ? "bg-orange-50" : ""}`}
+                >
+                  <span className="font-medium">{p.nom}</span>
+                  <span className="block text-xs text-stone-500">{placeDetails(p)}</span>
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>

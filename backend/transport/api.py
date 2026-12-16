@@ -3,21 +3,21 @@
 Chaque requête porte sur une version : `?version=N`, sinon la version publiée, sinon la plus récente
 (tant qu'aucune n'est publiée, en développement).
 """
-import unicodedata
 from collections import defaultdict
-from difflib import SequenceMatcher
 
 from django.db.models import Count
 from django.http import Http404
-from rest_framework.decorators import api_view
+from rest_framework.decorators import api_view, throttle_classes
 from rest_framework.response import Response
 
+from comptes.throttling import ComptesThrottle
 from prix.affichage import prix_ligne
 from routing import engine
 
+from . import lieux, phrase
 from .compare import compare
 from .corridor import LIGNES_TEMOIGNAGE
-from .models import DatasetVersion, Route, Stop, StopTime, Trip
+from .models import DatasetVersion, Route, SearchLog, Stop, StopTime, Trip
 
 
 def resolve_version(request):
@@ -145,88 +145,97 @@ def route_detail(request, pk=None, slug=None):
 NEAR_M = 2000
 
 
-def _norm(text):
-    text = unicodedata.normalize("NFKD", text.lower())
-    return " ".join("".join(c if c.isalnum() else " " for c in text if not unicodedata.combining(c)).split())
-
-
-def _score(query, name):
-    """Score de 0 à 1 entre une saisie et un nom de lieu, déjà normalisés. Recherche simple en attendant F2."""
-    if not query:
-        return 0.0
-    if name == query:
-        return 1.0
-    if name.startswith(query):
-        return 0.95
-    words = name.split()
-    if all(any(w.startswith(q) for w in words) for q in query.split()):
-        return 0.85
-    if query in name:
-        return 0.8
-    # Fautes de frappe : chaque mot saisi doit ressembler à un mot du nom (moyenne des meilleures ressemblances).
-    per_word = [max(SequenceMatcher(None, q, w).ratio() for w in words) for q in query.split()]
-    return 0.75 * max(SequenceMatcher(None, query, name).ratio(), sum(per_word) / len(per_word))
-
-
-def _places(version):
-    """{slug: lieu} : les arrêts d'un même lieu (un par sens) regroupés, avec le nombre de lignes."""
-    served = defaultdict(set)
-    for arret_id, ligne_id in StopTime.objects.filter(trajet__ligne__version=version).values_list(
-            "arret_id", "trajet__ligne_id"):
-        served[arret_id].add(ligne_id)
-    places = {}
-    for s in Stop.objects.filter(version=version).order_by("gtfs_stop_id"):
-        p = places.setdefault(s.slug, {"slug": s.slug, "nom": s.nom, "commune": s.commune or None,
-                                       "arrets": [], "lignes": set(), "alias": []})
-        p["arrets"].append(s)
-        p["alias"] += [a for a in s.alias if a not in p["alias"]]
-        p["lignes"] |= served[s.pk]
-    for p in places.values():
-        p["lat"] = sum(s.position.y for s in p["arrets"]) / len(p["arrets"])
-        p["lon"] = sum(s.position.x for s in p["arrets"]) / len(p["arrets"])
-    return places
+def _point(params):
+    try:
+        lat, lng = float(params["lat"]), float(params["lng"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    return (lat, lng) if -90 <= lat <= 90 and -180 <= lng <= 180 else None
 
 
 @api_view(["GET"])
 def places_resolve(request):
-    """`?q=texte&lat=&lng=&limit=3` : au plus `limit` lieux (3 par défaut, 8 au plus) avec un score.
-    Sans `q` mais avec `lat,lng` : les lieux desservis à moins de 2 km, du plus proche au plus loin.
-
-    Version simple de F2 : arrêts et leurs alias signalés (F8), sans points d'intérêt ni LLM (étape 5). À score proche,
-    le lieu le plus près de `lat,lng` passe devant ; un lieu sans ligne passe derrière.
+    """`?q=texte&lat=&lng=&limit=3` : au plus `limit` lieux (3 par défaut, 8 au plus), arrêts du réseau et points
+    d'intérêt OpenStreetMap, avec leur score (cahier §8.2, voir transport/lieux.py). `auto` : le premier peut être
+    choisi d'office. Sans `q` mais avec `lat,lng` : les arrêts desservis à moins de 2 km, du plus proche au plus loin.
     """
     v = resolve_version(request)
-    query = _norm(request.query_params.get("q", ""))
+    text = request.query_params.get("q", "")[:200]
     try:
         limit = min(max(int(request.query_params.get("limit", 3)), 1), 8)
     except ValueError:
         limit = 3
-    here = None
-    try:
-        here = (float(request.query_params["lat"]), float(request.query_params["lng"]))
-    except (KeyError, ValueError):
-        pass
-    if not query and here:
-        # « Près de moi » : les lieux desservis les plus proches, à 2 km au plus.
-        near = sorted(((engine.distance_m(here, (p["lat"], p["lon"])), p) for p in _places(v).values() if p["lignes"]),
+    here = _point(request.query_params)
+    if not text.strip() and here:
+        # « Près de moi » : les arrêts desservis les plus proches, à 2 km au plus.
+        places, _ = lieux.stop_places(v)
+        near = sorted(((engine.distance_m(here, (p["lat"], p["lon"])), p) for p in places.values() if p["lignes"]),
                       key=lambda f: f[0])
-        return Response({"version": v.numero, "requete": "", "lieux": [
-            {"slug": p["slug"], "nom": p["nom"], "commune": p["commune"], "lat": p["lat"], "lon": p["lon"],
-             "nb_lignes": len(p["lignes"]), "distance_m": round(d)} for d, p in near[:limit] if d <= NEAR_M]})
-    found = []
-    for p in _places(v).values():
-        score = max(_score(query, _norm(n)) for n in [p["nom"], *p["alias"]])  # alias signalés (F8)
-        if score < 0.6:
-            continue
-        # Un lieu sans ligne passe derrière ; à score égal, le plus desservi passe devant.
-        rank = score - (0 if p["lignes"] else 0.05) + 0.001 * min(len(p["lignes"]), 20)
-        if here:
-            rank -= 0.002 * engine.distance_m(here, (p["lat"], p["lon"])) / 1000
-        found.append((rank, score, p))
-    found.sort(key=lambda f: -f[0])
-    return Response({"version": v.numero, "requete": request.query_params.get("q", ""), "lieux": [
-        {"slug": p["slug"], "nom": p["nom"], "commune": p["commune"], "lat": p["lat"], "lon": p["lon"],
-         "nb_lignes": len(p["lignes"]), "score": round(score, 2)} for _, score, p in found[:limit]]})
+        return Response({"version": v.numero, "requete": "", "auto": False, "lieux": [
+            lieux.public(p, distance_m=round(d)) for d, p in near[:limit] if d <= NEAR_M]})
+    found, auto = lieux.resolve(v, text, here, limit)
+    return Response({"version": v.numero, "requete": text, "auto": auto, "lieux": found})
+
+
+class RechercheThrottle(ComptesThrottle):
+    scope = "recherche"
+
+
+@api_view(["POST"])
+@throttle_classes([RechercheThrottle])
+def query_parse(request):
+    """POST {q, lat?, lng?} : une phrase (« de Yop Sicogi à l'ESATIC ») découpée en départ et destination, chacun avec
+    ses lieux candidats et `auto` (choisi d'office). `methode` : regex, ia ou aucune (la phrase entière est alors
+    cherchée comme destination). Le modèle de langage n'est appelé que si les expressions régulières échouent, ou si
+    l'un des deux morceaux ne donne aucun lieu.
+    """
+    v = resolve_version(request)
+    text = str(request.data.get("q", ""))[:200].strip()
+    if not text:
+        return Response({"detail": "q manquant"}, status=400)
+    here = _point(request.data)
+    split = phrase.split_regex(text)
+    methode = "regex" if split else "aucune"
+    depart, destination = split or (None, text)
+
+    def side(part, commune=None, near=None):
+        if not part:
+            return None
+        found, auto = lieux.resolve(v, part, near, 5, commune)
+        return {"texte": part, "auto": auto, "lieux": found}
+
+    res_a, res_b = side(depart, near=here), side(destination)
+    if (not split or (res_a and not res_a["lieux"]) or not res_b["lieux"]) and phrase.llm_enabled():
+        llm = phrase.split_llm(text)
+        if llm:
+            methode = "ia"
+            res_a = side(llm["depart"], llm["commune_depart"], here)
+            res_b = side(llm["destination"], llm["commune_destination"]) or res_b
+    return Response({"version": v.numero, "requete": text, "methode": methode,
+                     "depart": res_a, "destination": res_b})
+
+
+@api_view(["POST"])
+@throttle_classes([RechercheThrottle])
+def query_log(request):
+    """POST {requete, methode?, propositions: [...], choix: {...}|null} : le lieu choisi parmi les propositions
+    (journal F2, pour mesurer la recherche sur de vraies requêtes). Ni compte, ni position, ni adresse IP."""
+    d = request.data
+    requete = str(d.get("requete", "")).strip()[:200]
+    props = d.get("propositions") or []
+    choix = d.get("choix")
+    if not requete or not isinstance(props, list) or not (choix is None or isinstance(choix, dict)):
+        return Response({"detail": "requête invalide"}, status=400)
+
+    def keep(p):
+        return {k: p[k][:200] for k in ("type", "slug", "id", "nom") if isinstance(p, dict)
+                and isinstance(p.get(k), str)}
+
+    methode = d.get("methode") if d.get("methode") in SearchLog.Methode.values else SearchLog.Methode.SAISIE
+    entry = SearchLog.objects.create(requete=requete, methode=methode,
+                                     propositions=[keep(p) for p in props[:8]],
+                                     choix=keep(choix) if choix else None)
+    return Response({"id": entry.pk}, status=201)
 
 
 @api_view(["GET"])
@@ -246,11 +255,12 @@ def place_detail(request, slug):
         if p.trajet.direction not in entry["directions"]:
             entry["directions"].append(p.trajet.direction)
     first = stops_here[0]
+    lat = sum(s.position.y for s in stops_here) / len(stops_here)
+    lon = sum(s.position.x for s in stops_here) / len(stops_here)
     return Response({
-        "slug": slug, "nom": first.nom, "commune": first.commune or None, "version": v.numero,
+        "slug": slug, "nom": first.nom, "commune": first.commune or lieux.zone_of(lat, lon), "version": v.numero,
         "alias": sorted({a for s in stops_here for a in s.alias}),
-        "lat": sum(s.position.y for s in stops_here) / len(stops_here),
-        "lon": sum(s.position.x for s in stops_here) / len(stops_here),
+        "lat": lat, "lon": lon,
         "arrets": [{"id": s.pk, "lat": s.position.y, "lon": s.position.x} for s in stops_here],
         "lignes": list(lignes.values()),
     })

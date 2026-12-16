@@ -9,7 +9,8 @@ import { useEffect, useState } from "react";
 import PlaceSearch from "./PlaceSearch";
 import { itineraryHref, meters } from "@/lib/format";
 import { loadDestinations, saveDestination } from "@/lib/recent";
-import type { Endpoint, Place } from "@/lib/types";
+import { logChoice, parseQuery, placeDetails, toEndpoint } from "@/lib/search";
+import type { Endpoint, ParsedQuery, ParsedSide, Place } from "@/lib/types";
 import { useGeolocation } from "@/lib/useGeolocation";
 
 const MapView = dynamic(() => import("./MapView"), { ssr: false });
@@ -27,6 +28,9 @@ export default function Home({ initialDestination }: { initialDestination: Endpo
   const [picked, setPicked] = useState<Endpoint | null>(null);
   const [saved, setSaved] = useState<ReturnType<typeof loadDestinations>>({ frequentes: [], recentes: [] });
   const [near, setNear] = useState<Place[] | null>(null);
+  // Phrase « de X à Y » : les lieux proposés pour chaque moitié, tant que l'usager n'a pas choisi.
+  const [parsed, setParsed] = useState<ParsedQuery | null>(null);
+  const [parseState, setParseState] = useState<"" | "attente" | "erreur">("");
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage n'existe que dans le navigateur
@@ -49,6 +53,33 @@ export default function Home({ initialDestination }: { initialDestination: Endpo
     setDepart(p);
     setEditDepart(false);
     if (destination) go(destination, p);
+  }
+
+  async function searchPhrase(text: string) {
+    setParseState("attente");
+    setParsed(null);
+    try {
+      const r = await parseQuery(text, from);
+      setParseState("");
+      if (!r.destination?.lieux.length) return setParsed(r); // le panneau dit ce qui manque
+      const dest = r.destination.auto ? r.destination.lieux[0] : null;
+      const start = r.depart?.auto ? r.depart.lieux[0] : null;
+      if (dest && (!r.depart || start)) finishPhrase(r, dest, r.depart ? start : null);
+      else setParsed(r);
+    } catch {
+      setParseState("erreur");
+    }
+  }
+
+  /** `start` null : partir de ma position. */
+  function finishPhrase(r: ParsedQuery, dest: Place, start: Place | null) {
+    logChoice(r.destination?.texte ?? r.requete, r.methode, r.destination?.lieux ?? [], dest);
+    if (r.depart) logChoice(r.depart.texte, r.methode, r.depart.lieux, start);
+    setParsed(null);
+    if (start) {
+      setDepart(toEndpoint(start));
+      go(toEndpoint(dest), toEndpoint(start));
+    } else go(toEndpoint(dest));
   }
 
   async function showNear() {
@@ -109,7 +140,26 @@ export default function Home({ initialDestination }: { initialDestination: Endpo
 
       <section className="flex flex-col gap-3">
         <h1 className="text-3xl font-bold">Où vas-tu ?</h1>
-        <PlaceSearch label="Destination" placeholder="Un arrêt, un quartier… ex. Gare de Bassam" near={from} onSelect={(p) => go(p)} />
+        <PlaceSearch
+          label="Destination"
+          placeholder="Un lieu, ou « de Yop Sicogi à l'ESATIC »"
+          near={from}
+          onSelect={(p) => go(p)}
+          onPhrase={searchPhrase}
+        />
+        {parseState === "attente" && <p className="text-sm text-stone-500">Lecture de ta phrase…</p>}
+        {parseState === "erreur" && (
+          <p className="text-sm text-red-700">Impossible de lire ta phrase (connexion ?). Cherche la destination seule.</p>
+        )}
+        {parsed && (
+          <ParsedChoice
+            key={parsed.requete}
+            parsed={parsed}
+            canUsePosition={geo.status === "ok"}
+            onDone={(dest, start) => finishPhrase(parsed, dest, start)}
+            onCancel={() => setParsed(null)}
+          />
+        )}
 
         <div className="flex flex-wrap gap-2">
           <Chip onClick={showNear} active={!!near}>
@@ -137,7 +187,7 @@ export default function Home({ initialDestination }: { initialDestination: Endpo
                   <Link href={`/arret/${p.slug}`} className="flex justify-between py-2">
                     <span>{p.nom}</span>
                     <span className="text-sm text-stone-500">
-                      {meters(p.distance_m ?? 0)} · {p.nb_lignes} ligne{p.nb_lignes > 1 ? "s" : ""}
+                      {meters(p.distance_m ?? 0)} · {p.nb_lignes} ligne{(p.nb_lignes ?? 0) > 1 ? "s" : ""}
                     </span>
                   </Link>
                 </li>
@@ -244,5 +294,105 @@ function Chip({ children, onClick, active }: { children: React.ReactNode; onClic
     >
       {children}
     </button>
+  );
+}
+
+/** Phrase lue mais pas tranchée : l'usager choisit le bon lieu pour chaque moitié. */
+function ParsedChoice({
+  parsed,
+  canUsePosition,
+  onDone,
+  onCancel,
+}: {
+  parsed: ParsedQuery;
+  canUsePosition: boolean;
+  onDone: (dest: Place, start: Place | null) => void;
+  onCancel: () => void;
+}) {
+  const d = parsed.destination;
+  const s = parsed.depart;
+  const [dest, setDest] = useState<Place | null>(d?.auto ? d.lieux[0] : null);
+  // undefined : pas encore choisi ; null : ma position.
+  const [start, setStart] = useState<Place | null | undefined>(s ? (s.auto ? s.lieux[0] : undefined) : null);
+
+  if (!d?.lieux.length) {
+    return (
+      <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+        {d ? <>Aucun lieu connu pour « {d.texte} ».</> : <>Je n&apos;ai pas trouvé de destination dans « {parsed.requete} ».</>}{" "}
+        Essaie un nom d&apos;arrêt, de quartier ou de lieu connu.
+        <button type="button" onClick={onCancel} className="ml-2 underline">
+          Fermer
+        </button>
+      </div>
+    );
+  }
+
+  const ready = dest && start !== undefined;
+  return (
+    <div className="flex flex-col gap-3 rounded-xl border border-stone-200 bg-white p-3">
+      {s && (
+        <Candidates
+          title={`Départ : « ${s.texte} »`}
+          side={s}
+          value={start}
+          onPick={setStart}
+          extra={canUsePosition ? { label: "📍 Ma position", picked: start === null, onPick: () => setStart(null) } : undefined}
+        />
+      )}
+      <Candidates title={`Destination : « ${d.texte} »`} side={d} value={dest} onPick={setDest} />
+      <div className="flex gap-2">
+        <button
+          type="button"
+          disabled={!ready}
+          onClick={() => dest && start !== undefined && onDone(dest, start)}
+          className="flex-1 rounded-xl bg-orange-600 py-2 font-semibold text-white disabled:opacity-40"
+        >
+          Voir les itinéraires
+        </button>
+        <button type="button" onClick={onCancel} className="rounded-xl border border-stone-300 px-3 py-2 text-stone-700">
+          Annuler
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Candidates({
+  title,
+  side,
+  value,
+  onPick,
+  extra,
+}: {
+  title: string;
+  side: ParsedSide;
+  value: Place | null | undefined;
+  onPick: (p: Place) => void;
+  extra?: { label: string; picked: boolean; onPick: () => void };
+}) {
+  const item = (picked: boolean) =>
+    `w-full rounded-lg px-2 py-1.5 text-left ${picked ? "bg-orange-100" : "hover:bg-stone-50"}`;
+  return (
+    <div>
+      <p className="mb-1 text-sm font-medium text-stone-700">{title}</p>
+      {side.lieux.length === 0 && <p className="text-sm text-stone-500">Aucun lieu connu sous ce nom.</p>}
+      <ul className="flex flex-col">
+        {extra && (
+          <li>
+            <button type="button" onClick={extra.onPick} className={item(extra.picked)}>
+              {extra.label}
+            </button>
+          </li>
+        )}
+        {side.lieux.map((p) => (
+          <li key={`${p.type}-${p.slug ?? p.id}`}>
+            <button type="button" onClick={() => onPick(p)} className={item(value === p)}>
+              <span className="block">{p.nom}</span>
+              <span className="block text-xs text-stone-500">{placeDetails(p)}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

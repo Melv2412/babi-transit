@@ -92,15 +92,35 @@ export interface TaxiOption {
   prix_a_negocier: boolean;
 }
 
+/** Un lieu trouvé par la recherche (F2) : un arrêt du réseau, ou un point d'intérêt OpenStreetMap. */
 export interface Place {
-  slug: string;
+  type: "arret" | "lieu";
+  slug: string | null; // arrêt : sa page /arret/<slug>
+  id: string | null; // point d'intérêt : identifiant OSM
   nom: string;
   commune: string | null;
+  quartier: string | null;
+  categorie: string; // « Arrêt », « Marché », « École supérieure »…
   lat: number;
   lon: number;
-  nb_lignes: number;
+  nb_lignes: number | null; // null pour un point d'intérêt
   score?: number;
   distance_m?: number; // « Près de moi »
+}
+
+/** Une moitié de phrase (« de X », « à Y ») et les lieux qu'elle peut désigner. */
+export interface ParsedSide {
+  texte: string;
+  auto: boolean; // le premier lieu est choisi d'office
+  lieux: Place[];
+}
+
+/** Réponse de POST /api/query/parse/ : une phrase découpée en départ et destination. */
+export interface ParsedQuery {
+  requete: string;
+  methode: "regex" | "ia" | "aucune";
+  depart: ParsedSide | null; // null : ma position
+  destination: ParsedSide | null;
 }
 
 export interface Slot {

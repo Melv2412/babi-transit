@@ -292,7 +292,7 @@ Règles : RG11, RG14 et RG15. La mise en ligne se fait sur le dépôt public du 
 | PWA | Service worker (Serwist ou Workbox) | Installabilité, cache, file hors ligne. Étape 3 : service worker écrit à la main (`frontend/public/sw.js`, une centaine de lignes, sans dépendance) ; Serwist reste possible si la file hors ligne (F8) le demande |
 | Carte | MapLibre GL + tuiles OpenStreetMap | Open source, animable (Hypothèse sur le fournisseur de tuiles gratuit, à choisir) |
 | API | Django 5, DRF, GeoDjango, SimpleJWT | Compétence existante ; requêtes géographiques |
-| Base | PostgreSQL + PostGIS + pg_trgm | Distances, index spatiaux, recherche floue sur les noms |
+| Base | PostgreSQL + PostGIS | Distances, index spatiaux (recherche floue sur les noms : index de trigrammes en mémoire en V1, voir §8.2) |
 | Import GTFS | Python (gtfs-kit ou partridge) + validateur GTFS de MobilityData | Lecture et contrôle qualité du GTFS |
 | Itinéraire | Module Python dédié, graphe en mémoire (§8.1) | Algorithme maîtrisé et explicable, lien avec le cours d'optimisation |
 | IA langage | API LLM (ex. Groq, déjà utilisée par l'auteur) | Découpage de phrases en départ / destination (Hypothèse sur coût et quota gratuits) |
@@ -403,6 +403,14 @@ score = 0,55 × similarité_texte
 5. **Décision** : si `score_1 ≥ 0,75` et `score_1 − score_2 ≥ 0,15`, choix automatique ; sinon, 3 propositions (seuils Hypothèse).
 
 **Évaluation** : jeu de test de 100 requêtes réelles (collectées auprès d'usagers), mesure du taux « bon lieu dans le top 1 » et « dans le top 3 ».
+
+**Mise en œuvre V1** (écarts par rapport aux étapes ci-dessus) :
+
+- **Pas de pg_trgm** : l'index de trigrammes est construit en mémoire par le serveur, ce qui évite une extension de plus sur la base. Les 300 candidats qui partagent le plus de trigrammes avec la requête sont notés ; la similarité floue n'est calculée que pour les 60 premiers.
+- **Points d'intérêt** : environ 5 800 lieux OpenStreetMap (écoles, marchés, églises, hôpitaux, quartiers…) et les contours des 14 communes et de 51 quartiers sont des fichiers du dépôt (`transport/data/`), produits par la commande `lieux_osm`. La commune et le quartier d'un arrêt sont déduits de ces contours.
+- **LLM** : Groq (modèle `openai/gpt-oss-120b` par défaut), seulement si les expressions régulières ne découpent pas la phrase ou si une moitié ne donne aucun lieu ; délai de 4 s, puis retour aux expressions régulières. Sans clé `GROQ_API_KEY`, le découpage se fait sans LLM.
+- **Journal des recherches** (`SearchLog`) : requête, méthode, propositions et lieu choisi, sans compte, position ni adresse IP. Il sert à constituer le jeu de 100 requêtes réelles (commande `evaluer_lieux --journal`).
+- **Jeu de test provisoire** : 62 requêtes et 12 phrases écrites à la main (`transport/data/requetes_test.json`). Résultat : bon lieu en top 1 pour 95 %, en top 3 pour 97 %, phrases découpées 12/12 sans LLM (rapport : `Docs/recette/evaluation-lieux.md`).
 
 ### 8.3 Estimation des prix
 

@@ -128,7 +128,7 @@ AUTH_PASSWORD_VALIDATORS = [
 # Pas de session côté API : l'admin Django garde sa propre connexion par cookie.
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework_simplejwt.authentication.JWTAuthentication"],
-    "DEFAULT_THROTTLE_RATES": {"comptes": "20/min"},
+    "DEFAULT_THROTTLE_RATES": {"comptes": "20/min", "recherche": "30/min"},
 }
 # Secret partagé avec le frontend (même valeur dans les deux projets Vercel) : il authentifie
 # l'adresse du visiteur que le BFF transmet, pour limiter le débit par visiteur (comptes/throttling.py).

@@ -101,3 +101,26 @@ class Correction(models.Model):
     description = models.TextField()
     source = models.TextField()
     cree_le = models.DateTimeField(auto_now_add=True)
+
+
+class SearchLog(models.Model):
+    """Journal de recherche (F2) : une saisie, les lieux proposés et celui choisi. Sert à mesurer la recherche sur de
+    vraies requêtes (`manage.py evaluer_lieux --journal`). Ni compte, ni position, ni adresse IP."""
+
+    class Methode(models.TextChoices):
+        SAISIE = "saisie", "Suggestions pendant la saisie"
+        REGEX = "regex", "Phrase découpée par expressions régulières"
+        IA = "ia", "Phrase découpée par le modèle de langage"
+        AUCUNE = "aucune", "Phrase non découpée"
+
+    requete = models.CharField(max_length=200)
+    methode = models.CharField(max_length=10, choices=Methode.choices, default=Methode.SAISIE)
+    propositions = models.JSONField(default=list)
+    choix = models.JSONField(null=True, blank=True)
+    le = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-le"]
+
+    def __str__(self):
+        return self.requete
