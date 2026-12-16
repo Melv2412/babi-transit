@@ -217,3 +217,71 @@ class PlacesApi(TestCase):
         r = self.client.get("/api/routes/gbaka-a-b/").json()
         self.assertNotIn("tranches", r["sens"][0])
         self.assertIn("Pas encore de témoignage", r["tranches_source"])
+
+
+class Publication(TestCase):
+    """F13 : le jeu publié (CA18) et l'absence de données personnelles (RG14)."""
+
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from django.utils import timezone
+        from prix.models import FareReport
+        from prix.tests import reseau
+        from .models import Correction
+        self.lignes, self.stops = reseau(1)
+        self.version = DatasetVersion.objects.get(numero=1)
+        Route.objects.filter(gtfs_id="w-1").update(statut=Route.Statut.A_VERIFIER)
+        Stop.objects.filter(gtfs_stop_id="B").update(alias=["Carrefour B"])
+        Correction.objects.create(version=self.version, type="signalement_nom_arret", description="Alias ajouté.",
+                                  source="Signalement d'usager n°4 (1 contributeur), validé par secret@example.com "
+                                         "le 01/12/2026.")
+        users = [get_user_model().objects.create(username=f"perso{i}@example.com") for i in range(3)]
+        now = timezone.now()
+        for i, montant in enumerate((300, 300, 400)):
+            FareReport.objects.create(user=users[i], ligne_gtfs_id="gbaka-1", depuis_gtfs_stop_id="A",
+                                      vers_gtfs_stop_id="B", type_vehicule="gbaka", version_numero=1,
+                                      libelle="libellé brut", montant_fcfa=montant, paye_le=now, cree_le=now,
+                                      statut=FareReport.Statut.VALIDE)
+
+    def files(self):
+        from . import publication
+        return publication.fichiers(self.version)
+
+    def rows(self, text):
+        import csv
+        return list(csv.DictReader(io.StringIO(text)))
+
+    def test_gtfs(self):
+        f = self.files()
+        routes = self.rows(f["gtfs/routes.txt"])
+        self.assertEqual({r["route_id"] for r in routes}, {"gbaka-1", "v6-1"})  # pas la ligne à vérifier
+        self.assertEqual([r["arrival_time"] for r in self.rows(f["gtfs/stop_times.txt"])][:3],
+                         ["05:00:00", "05:10:00", "05:20:00"])
+        stops = {s["stop_id"]: s for s in self.rows(f["gtfs/stops.txt"])}
+        self.assertEqual(stops["B"]["stop_desc"], "Aussi appelé : Carrefour B")
+        self.assertIn("1 ligne(s) marquées « à vérifier »", f["README.md"])
+        self.assertIn("CC BY-NC 4.0", f["README.md"])
+
+    def test_prix_agreges_et_rien_de_personnel(self):
+        f = self.files()
+        prix = self.rows(f["prix.csv"])
+        self.assertEqual(len(prix), 1)
+        self.assertEqual((prix[0]["mediane_fcfa"], prix[0]["statut"], prix[0]["nb_signalements"]),
+                         ("300", "confirme", "3"))
+        corrections = self.rows(f["corrections.csv"])
+        self.assertEqual(corrections[0]["source"], "Signalement d'usager n°4 (1 contributeur), validé le 01/12/2026.")
+        everything = "".join(f.values())
+        for secret in ("example.com", "perso0", "libellé brut"):
+            self.assertNotIn(secret, everything)
+
+    def test_export_reserve_admin(self):
+        import zipfile
+        from django.contrib.auth import get_user_model
+        self.assertEqual(self.client.get("/api/export/gtfs/").status_code, 302)  # vers la connexion de l'admin
+        admin = get_user_model().objects.create(username="admin@example.com", is_staff=True)
+        self.client.force_login(admin)
+        r = self.client.get("/api/export/gtfs/")
+        self.assertEqual(r.status_code, 200)
+        names = zipfile.ZipFile(io.BytesIO(r.content)).namelist()
+        self.assertIn("gtfs/stops.txt", names)
+        self.assertIn("README.md", names)

@@ -6,7 +6,8 @@ Chaque requête porte sur une version : `?version=N`, sinon la version publiée,
 from collections import defaultdict
 
 from django.db.models import Count
-from django.http import Http404
+from django.contrib.admin.views.decorators import staff_member_required
+from django.http import Http404, HttpResponse
 from rest_framework.decorators import api_view, throttle_classes
 from rest_framework.response import Response
 
@@ -298,3 +299,17 @@ def stop_detail(request, pk):
                       "direction": p.trajet.direction,
                       "minutes": round(p.temps_depuis_depart_s / 60, 1)} for p in passages],
     })
+
+
+@staff_member_required
+def export_dataset(request):
+    """Jeu de données publié (F13) de la version courante, en un zip ; réservé à l'administration."""
+    from routing.loader import current_version
+    from . import publication
+    version = current_version()
+    if version is None:
+        raise Http404("aucune version")
+    data = publication.archive(publication.fichiers(version))
+    response = HttpResponse(data, content_type="application/zip")
+    response["Content-Disposition"] = f'attachment; filename="babi-transit-v{version.numero}.zip"'
+    return response

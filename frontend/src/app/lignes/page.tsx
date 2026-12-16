@@ -45,6 +45,10 @@ export default async function Page() {
       <Corrections target={{ kind: "reseau" }} />
       <p className="text-xs text-stone-500">
         Les lignes à vérifier ne sont pas listées. Données : GTFS Abidjan 2023 (CC BY-NC 4.0).{" "}
+        <Link href="/vehicules" className="underline underline-offset-2">
+          Les véhicules
+        </Link>{" "}
+        ·{" "}
         <Link href="/a-propos" className="underline underline-offset-2">
           À propos
         </Link>

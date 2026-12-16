@@ -231,6 +231,13 @@ En fin de projet, la version courante est publiée comme **jeu de données Babi 
 
 Règles : RG11, RG14 et RG15. La mise en ligne se fait sur le dépôt public du projet (livrable 7), avec l'accord de l'auteur. Les corrections peuvent aussi être proposées à Digital Transport for Africa (Could).
 
+V1 : module `transport/publication.py`, commande `manage.py publier_jeu --sortie <dossier>` (dossier `gtfs/`, `babi-transit-gtfs.zip`, `prix.csv`, `attentes.csv`, `durees.csv`, `corrections.csv`, `README.md`) et téléchargement du tout en zip sur `/api/export/gtfs/` pour un compte de l'administration. Choix :
+
+- seules les lignes « utilisables » sont dans le GTFS ; le README compte les lignes écartées ;
+- pas d'horaires : chaque trajet est un modèle qui part à 5 h, avec l'intervalle estimé du GTFS d'origine de 5 h à 22 h (`frequencies.txt`) ; les autres noms d'arrêts sont dans `stop_desc` ;
+- attentes et durées par ligne, sens et tranche horaire (pas par arrêt) : seules les lignes du corridor du témoignage sont renseignées ;
+- le journal ne garde que la date de validation, pas le nom de l'administrateur (RG14) ; des tests vérifient qu'aucun identifiant ni signalement brut ne sort.
+
 ---
 
 ## 6. Règles de gestion

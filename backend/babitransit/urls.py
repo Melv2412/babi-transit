@@ -26,6 +26,7 @@ urlpatterns = [
     path("api/places/resolve/", api.places_resolve),
     path("api/query/parse/", api.query_parse),
     path("api/query/log/", api.query_log),
+    path("api/export/gtfs/", api.export_dataset),
     path("api/itineraries/", routing_views.itineraries),
     path("api/auth/register/", comptes.Inscription.as_view()),
     path("api/auth/login/", comptes.Connexion.as_view()),

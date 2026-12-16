@@ -31,7 +31,12 @@ export default function About() {
         <h1 className="text-2xl font-bold">À propos de Babi Transit</h1>
         <p className="mt-2 leading-relaxed text-stone-700">
           Babi Transit aide à trouver son chemin en gbaka et en woro-woro à Abidjan et jusqu&apos;à Grand-Bassam : quelle
-          ligne prendre, où monter, où descendre, combien de temps attendre et combien payer.
+          ligne prendre, où monter, où descendre, combien de temps attendre et combien payer. Gbaka, woro-woro, taxi
+          compteur : voir{" "}
+          <Link href="/vehicules" className={a}>
+            les véhicules
+          </Link>
+          .
         </p>
       </header>
 
