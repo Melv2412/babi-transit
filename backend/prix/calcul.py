@@ -28,15 +28,32 @@ PAIEMENT_MAX_FUTUR = timedelta(minutes=5)  # tolérance d'horloge du téléphone
 
 COMPTES = (S.VALIDE, S.A_VERIFIER)  # ni supprimés (RG13) ni rejetés
 
+# Les prix sont des montants ronds (terrain) : des centaines pour tous les véhicules ; le woro-woro communal
+# (Bassam, ou une course dans une commune) peut aussi coûter 250.
+COURSES_COMMUNALES = ("woro_communal", "woro_bassam")
+
+
+def est_rond(montant, vehicule=""):
+    return montant % 100 == 0 or (vehicule in COURSES_COMMUNALES and montant == 250)
+
+
+def arrondi(montant, vehicule=""):
+    """Le prix rond le plus proche (0,5 vers le haut) : 100 FCFA, ou 50 pour un woro-woro communal (250 existe)."""
+    pas = 50 if vehicule in COURSES_COMMUNALES else 100
+    return int(montant / pas + 0.5) * pas
+
 
 @dataclass(frozen=True)
 class Troncon:
     ligne: str
     depuis: str = ""
     vers: str = ""
+    depuis_lieu: str = ""  # course : lieux à la place de la ligne et des arrêts
+    vers_lieu: str = ""
 
     def filtre(self):
-        return {"ligne_gtfs_id": self.ligne, "depuis_gtfs_stop_id": self.depuis, "vers_gtfs_stop_id": self.vers}
+        return {"ligne_gtfs_id": self.ligne, "depuis_gtfs_stop_id": self.depuis, "vers_gtfs_stop_id": self.vers,
+                "depuis_lieu": self.depuis_lieu, "vers_lieu": self.vers_lieu}
 
 
 def quantile(valeurs, q):
@@ -83,7 +100,7 @@ def _lignes(troncons, maintenant):
         return par
     for r in (FareReport.objects.filter(cond, statut__in=COMPTES, paye_le__gte=maintenant - FENETRE)
               .order_by("paye_le")):
-        t = Troncon(r.ligne_gtfs_id, r.depuis_gtfs_stop_id, r.vers_gtfs_stop_id)
+        t = Troncon(r.ligne_gtfs_id, r.depuis_gtfs_stop_id, r.vers_gtfs_stop_id, r.depuis_lieu, r.vers_lieu)
         if t in par:
             par[t].append(r)
     return par
@@ -106,12 +123,12 @@ def _estimer(rows, vehicule):
         return {"statut": statut, "mediane": None, "p25": None, "p75": None, "prix_mis_en_avant": None,
                 "nb_signalements": 0, "nb_contributeurs": 0, "dernier_le": None}
     montants = sorted(r.montant_fcfa for r in retenus)
-    med, p25 = round(median(montants)), round(quantile(montants, 0.25))
+    med, p25 = arrondi(median(montants), vehicule), arrondi(quantile(montants, 0.25), vehicule)
     return {
         "statut": statut,
         "mediane": med,
         "p25": p25,
-        "p75": round(quantile(montants, 0.75)),
+        "p75": arrondi(quantile(montants, 0.75), vehicule),
         # Course intercommunale : le seuil (25e centile) plutôt que la médiane (§8.3).
         "prix_mis_en_avant": p25 if vehicule == "woro_woro_intercommunal" else med,
         "nb_signalements": len(retenus),
@@ -145,7 +162,7 @@ def reference(troncon, maintenant):
     """Médiane qui sert à juger un nouveau signalement (RG04) : celle du tronçon, sinon celle de la ligne
     sur ses autres tronçons, sinon aucune (seules les bornes de RG02 s'appliquent)."""
     med = estimation(troncon, maintenant)["mediane"]
-    if med is not None:
+    if med is not None or not troncon.ligne:  # une course n'a pas de ligne dont emprunter les autres tronçons
         return med
     autres = list(FareReport.objects.filter(ligne_gtfs_id=troncon.ligne, statut=S.VALIDE,
                                             paye_le__gte=maintenant - FENETRE)

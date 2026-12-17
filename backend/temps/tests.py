@@ -161,3 +161,40 @@ class TempsApi(TestCase):
         d = self.duree()
         self.assertEqual(self.c.delete(f"/api/durations/{d.data['id']}/").status_code, 204)
         self.assertTrue(all(t["statut"] == "inconnu" for t in self.lire("/api/durations/")["tranches"]))
+
+
+class Calibrage(TestCase):
+    """calibrage() ne garde que les tranches confirmées, en facteurs et en minutes."""
+
+    def setUp(self):
+        self.lignes, self.stops = reseau(1)
+        self.ligne = self.lignes["gbaka-1"]
+        self.users = [User.objects.create(username=f"c{i}@example.com") for i in range(3)]
+        self.now = timezone.now().replace(hour=8, minute=0)
+
+    def attente(self, user, minutes):
+        WaitReport.objects.create(user=user, ligne_gtfs_id=self.ligne.gtfs_id, arret_gtfs_stop_id="A",
+                                  direction="C", version_numero=1, libelle="t", attente_min=minutes,
+                                  tranche="06-12", signale_le=self.now, statut=Statut.VALIDE)
+
+    def duree(self, user, duree_s):
+        DurationReport.objects.create(user=user, ligne_gtfs_id=self.ligne.gtfs_id, depuis_gtfs_stop_id="A",
+                                      vers_gtfs_stop_id="B", direction="C", version_numero=1, libelle="t",
+                                      monte_le=self.now, arrive_le=self.now, duree_s=duree_s, duree_gtfs_s=600,
+                                      tranche="06-12", cree_le=self.now, statut=Statut.VALIDE)
+
+    def test_pas_confirme_rien_a_lire(self):
+        self.attente(self.users[0], 10)
+        self.attente(self.users[1], 20)
+        cal = calcul.calibrage(self.ligne.version, self.now)
+        self.assertEqual((cal.waits, cal.factors), ({}, {}))
+
+    def test_confirme(self):
+        for user, minutes, duree in zip(self.users, (10, 20, 30), (900, 1200, 1500)):
+            self.attente(user, minutes)
+            self.duree(user, duree)
+        cal = calcul.calibrage(self.ligne.version, self.now)
+        cle = (self.ligne.pk, "C")
+        self.assertEqual(cal.waits[cle][1][1], 20)  # tranche 06-12 = indice 1, médiane
+        self.assertEqual(cal.factors[cle][1][1], 2.0)  # 1200 s pour 600 s de GTFS
+        self.assertEqual(calcul.TRANCHES[1], "06-12")

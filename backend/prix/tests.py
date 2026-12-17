@@ -59,6 +59,46 @@ class PrixTests(TestCase):
             type_vehicule="gbaka", version_numero=1, libelle="t", montant_fcfa=montant, paye_le=quand, cree_le=quand,
             statut=statut)
 
+    # Montants ronds (centaines ; 250 pour un woro-woro communal) et courses désignées par leurs lieux
+    """Montants ronds (centaines ; 250 pour un woro-woro communal) et courses désignées par leurs lieux."""
+
+    def test_montant_non_rond_refuse(self):
+        r = self.signaler(0, 350)
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("montant_fcfa", r.data)
+        self.assertEqual(self.signaler(0, 300).status_code, 201)
+        self.assertEqual(self.signaler(1, 250).status_code, 400)  # gbaka : pas de 250
+        self.assertEqual(self.signaler(2, 250, ligne="w-1").status_code, 201)  # woro-woro communal
+
+    def test_prix_affiche_arrondi(self):
+        for user, montant in ((0, 500), (1, 600)):
+            self.ancien(user, montant)
+        self.assertEqual(self.prix()["mediane"], 600)  # 550 -> 600 (0,5 vers le haut)
+
+    def test_course(self):
+        self.c.force_authenticate(self.users[0])
+        course = {"vehicule": "woro_bassam", "depuis_lieu": "Rosiers", "vers_lieu": "  IRMA ", "montant_fcfa": 250}
+        r = self.c.post("/api/fares/", course, format="json")
+        self.assertEqual(r.status_code, 201, r.data)
+        f = FareReport.objects.get()
+        self.assertEqual((f.ligne_gtfs_id, f.depuis_lieu, f.vers_lieu, f.type_vehicule), ("", "rosiers", "irma", "woro_bassam"))
+        self.assertEqual(r.data["prix"]["mediane"], 250)
+        lu = self.c.get("/api/fares/", {"vehicule": "woro_bassam", "depuis_lieu": "ROSIERS", "vers_lieu": "irma"}).json()
+        self.assertEqual((lu["mediane"], lu["nb_signalements"]), (250, 1))
+        autre = self.c.get("/api/fares/", {"vehicule": "woro_bassam", "depuis_lieu": "irma", "vers_lieu": "rosiers"}).json()
+        self.assertEqual(autre["statut"], "inconnu")  # le sens compte
+
+    def test_course_refus(self):
+        self.c.force_authenticate(self.users[0])
+        r = self.c.post("/api/fares/", {"vehicule": "bateau", "depuis_lieu": "a", "vers_lieu": "b", "montant_fcfa": 500}, format="json")
+        self.assertEqual(r.status_code, 400)
+        r = self.c.post("/api/fares/", {"vehicule": "woro_bassam", "depuis_lieu": "a", "montant_fcfa": 200}, format="json")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("vers_lieu", r.data)
+        r = self.c.post("/api/fares/", {"vehicule": "woro_woro_intercommunal", "depuis_lieu": "a", "vers_lieu": "b",
+                                        "montant_fcfa": 250}, format="json")
+        self.assertEqual(r.status_code, 400)  # 250 : seulement pour un woro-woro communal
+
     # F7, CA05, CA06, CA06b
     def test_signaler_puis_prix_non_confirme(self):
         self.assertEqual(self.prix()["statut"], "inconnu")
@@ -73,10 +113,11 @@ class PrixTests(TestCase):
         self.assertEqual((p["statut"], p["mediane"], p["nb_signalements"]), ("non_confirme", 300, 1))
 
     def test_trois_contributeurs_confirment(self):
-        for u, m in ((0, 200), (1, 300), (2, 250)):
+        for u, m in ((0, 200), (1, 300), (2, 400)):
             self.signaler(u, m)
         p = self.prix()
-        self.assertEqual((p["statut"], p["mediane"], p["p25"], p["p75"]), ("confirme", 250, 225, 275))
+        # 250 et 350 arrondis à la centaine (0,5 vers le haut)
+        self.assertEqual((p["statut"], p["mediane"], p["p25"], p["p75"]), ("confirme", 300, 300, 400))
 
     def test_le_meme_contributeur_ne_confirme_pas(self):
         self.ancien(0, 300, heures=5)
@@ -96,7 +137,7 @@ class PrixTests(TestCase):
     def test_bornes(self):
         for m in (49, 5001, "abc", None):
             self.assertEqual(self.signaler(0, m).status_code, 400, m)
-        self.assertEqual(self.signaler(0, 50).status_code, 201)
+        self.assertEqual(self.signaler(0, 100).status_code, 201)
         self.assertEqual(self.signaler(1, 5000).status_code, 201)
 
     # RG05
@@ -121,7 +162,7 @@ class PrixTests(TestCase):
         self.assertEqual(haut.data["statut"], S.A_VERIFIER)
         self.assertIn("en vérification", haut.data["message"])
         self.assertEqual(FareReport.objects.get(pk=haut.data["id"]).reference_fcfa, 300)
-        self.assertEqual(self.signaler(4, 50).data["statut"], S.A_VERIFIER)
+        self.assertEqual(self.signaler(4, 100).data["statut"], S.A_VERIFIER)
         self.assertEqual(self.signaler(5, 600).data["statut"], S.VALIDE)  # le double tout juste : accepté
         p = self.prix()
         self.assertEqual((p["statut"], p["mediane"], p["nb_signalements"]), ("confirme", 300, 4))
@@ -235,7 +276,7 @@ class PrixTests(TestCase):
 
     def test_mes_signalements(self):
         self.signaler(0, 300)
-        gone = self.signaler(0, 250, de="B", a="C")
+        gone = self.signaler(0, 200, de="B", a="C")
         self.c.delete(f"/api/fares/{gone.data['id']}/")
         self.signaler(1, 200)
         self.c.force_authenticate(self.users[0])
@@ -280,13 +321,13 @@ class AffichageTests(TestCase):
         woro = {"etapes": [self.etape("gbaka-1", "A", "B"),
                            {"type": "course", "prix_fcfa": [250, 250], "prix_a_negocier": False}]}
         prix_itineraires([connu, inconnu, course, woro])
-        self.assertEqual(connu["etapes"][0]["prix"]["mediane"], 250)
+        self.assertEqual(connu["etapes"][0]["prix"]["mediane"], 300)  # 250 arrondi à 300
         self.assertEqual(connu["etapes"][2]["prix"]["mediane"], 500)  # voiture 6 places : prix de la ligne
-        self.assertEqual((connu["prix_total_fcfa"], connu["prix_a_partir_de"]), (750, False))
+        self.assertEqual((connu["prix_total_fcfa"], connu["prix_a_partir_de"]), (800, False))
         self.assertEqual(inconnu["etapes"][0]["prix"]["statut"], "inconnu")
         self.assertIsNone(inconnu["prix_total_fcfa"])
-        self.assertEqual((course["prix_total_fcfa"], course["prix_a_partir_de"]), (750, True))
-        self.assertEqual((woro["prix_total_fcfa"], woro["prix_a_partir_de"]), (500, False))  # woro-woro de Bassam
+        self.assertEqual((course["prix_total_fcfa"], course["prix_a_partir_de"]), (800, True))
+        self.assertEqual((woro["prix_total_fcfa"], woro["prix_a_partir_de"]), (550, False))  # woro-woro de Bassam
 
     def test_aberrant_seul_en_verification(self):
         from .affichage import prix_itineraires
@@ -320,7 +361,7 @@ class AffichageTests(TestCase):
         self.assertEqual(seule["etapes"][0]["prix"]["indicatif_fcfa"], [800, 1200])
         self.assertIsNone(mixte["etapes"][0]["prix"]["indicatif_fcfa"])  # gbaka : pas de prix indicatif
         self.assertEqual((seule["prix_total_fcfa"], seule["prix_indicatif_fcfa"]), (None, [800, 1200]))
-        self.assertEqual(mixte["prix_indicatif_fcfa"], [1050, 1450])
+        self.assertEqual(mixte["prix_indicatif_fcfa"], [1100, 1500])
         self.assertIsNone(gbaka_inconnu["prix_indicatif_fcfa"])
 
     def test_signalement_remplace_le_prix_indicatif(self):
@@ -330,3 +371,4 @@ class AffichageTests(TestCase):
         prix_itineraires([it])
         self.assertIsNone(it["etapes"][0]["prix"]["indicatif_fcfa"])
         self.assertEqual((it["prix_total_fcfa"], it["prix_indicatif_fcfa"]), (1000, None))
+

@@ -212,6 +212,29 @@ def wait_s(clock_s, heading):
     return WAIT_UNKNOWN_MIN * 60 if rng is None else (rng[0] + rng[1]) * 30  # milieu, en secondes
 
 
+class Calibration:
+    """Temps signalés par les contributeurs et confirmés (3 contributeurs, 60 jours), lus par le moteur à la place
+    de la table du témoignage. `waits[(ligne_id, direction)][tranche]` = (p25, médiane, p75) en minutes ;
+    `factors[(ligne_id, direction)][tranche]` = (p25, médiane, p75) sur le temps du GTFS. `tranche` = indice dans SLOTS."""
+
+    def __init__(self, waits=None, factors=None):
+        self.waits = waits or {}
+        self.factors = factors or {}
+
+    @staticmethod
+    def slot(clock_s):
+        hour = (clock_s // 3600) % 24
+        return next(i for i, (start, end) in enumerate(SLOTS) if start <= hour < end)
+
+    def wait(self, pattern, clock_s):
+        """(p25, médiane, p75) en minutes, ou None si cette tranche n'est pas confirmée pour ce sens."""
+        return self.waits.get((pattern.ligne_id, pattern.direction), {}).get(self.slot(clock_s))
+
+    def factor_table(self, pattern):
+        """{tranche: (p25, médiane, p75)} des facteurs de durée confirmés pour ce sens, ou None."""
+        return self.factors.get((pattern.ligne_id, pattern.direction)) or None
+
+
 def duration_range(clock_s, heading):
     """Facteur (min, max) sur le temps du GTFS pour une montée à cette heure, ou None sans information."""
     if heading is None:
@@ -237,59 +260,77 @@ def slot_tables(heading, gtfs_s):
     return {"attentes": waits, "durees": durations, "duree_gtfs_min": round(gtfs_s / 60)}
 
 
-def duration_factor(clock_s, heading):
-    """Facteur retenu pour le calcul : le milieu de la fourchette, la borne basse si elle est seule, 1 sinon."""
+def duration_factor(clock_s, heading, signaled=None):
+    """Facteur retenu pour le calcul : la médiane des signalements confirmés de la tranche s'il y en a, sinon le
+    milieu de la fourchette du témoignage (la borne basse si elle est seule), sinon 1."""
+    if signaled:
+        found = signaled.get(Calibration.slot(clock_s))
+        if found:
+            return found[1]
     rng = duration_range(clock_s, heading)
     if rng is None:
         return 1.0
     return rng[0] if rng[1] is None else (rng[0] + rng[1]) / 2
 
 
-def _next_boundary(clock_s, heading):
-    """Heure (en secondes, après `clock_s`) du prochain changement de tranche de DURATION_TABLE."""
+def _next_boundary(clock_s, heading, signaled=None):
+    """Heure (en secondes, après `clock_s`) du prochain changement de tranche (DURATION_TABLE, et SLOTS si des
+    durées signalées s'appliquent)."""
     day = clock_s // 86400 * 86400
-    bounds = sorted({round(h * 3600) for start, end, _ in DURATION_TABLE[heading] for h in (start, end)} | {86400})
+    hours = {h for start, end, _ in DURATION_TABLE[heading] for h in (start, end)} if heading else set()
+    if signaled:
+        hours |= {h for slot in SLOTS for h in slot}
+    bounds = sorted({round(h * 3600) for h in hours} | {86400})
     return next(day + b for b in bounds if day + b > clock_s)
 
 
-def ride_s(leaving_s, gtfs_s, heading, factor=duration_factor):
+def ride_s(leaving_s, gtfs_s, heading, factor=duration_factor, signaled=None):
     """Durée en véhicule pour `gtfs_s` secondes de GTFS en partant à `leaving_s`. Chaque morceau du trajet prend
     le facteur de l'heure à laquelle on le roule : un gbaka pris à 13 h 30 roule au pas jusqu'à 14 h puis
     normalement. Ainsi partir plus tard n'arrive jamais plus tôt, et descendre puis remonter ne fait rien gagner.
     `factor(heure, sens)` donne le facteur ; il peut rendre None (« au moins ») : la durée est alors None."""
-    if heading is None or gtfs_s <= 0:
+    if (heading is None and not signaled) or gtfs_s <= 0:
         return gtfs_s
     clock, left = leaving_s, float(gtfs_s)
     while True:
-        f = factor(clock, heading)
+        f = factor(clock, heading, signaled)
         if f is None:
             return None
-        end = _next_boundary(clock, heading)
+        end = _next_boundary(clock, heading, signaled)
         if left * f <= end - clock:
             return round(clock + left * f - leaving_s)
         left -= (end - clock) / f
         clock = end
 
 
-def ride_range(leaving_s, gtfs_s, heading):
+def ride_range(leaving_s, gtfs_s, heading, signaled=None):
     """Fourchette (min, max) en secondes du même trajet, max None si une tranche traversée dit « au moins » ;
-    None si aucune tranche traversée n'a d'information (temps du GTFS)."""
-    if heading is None:
+    None si aucune tranche traversée n'a d'information (temps du GTFS). Une tranche signalée donne ses quartiles."""
+    if heading is None and not signaled:
         return None
-    end, informed = leaving_s + ride_s(leaving_s, gtfs_s, heading), False
-    clock = leaving_s
+    duration = ride_s(leaving_s, gtfs_s, heading, signaled=signaled)
+    if duration is None:
+        end = leaving_s + 86400  # « au moins » : on parcourt jusqu'à la fin de la journée
+    else:
+        end = leaving_s + duration
+    informed, clock = False, leaving_s
     while clock < end:
-        informed = informed or duration_range(clock, heading) is not None
-        clock = _next_boundary(clock, heading)
+        informed = (informed or (heading is not None and duration_range(clock, heading) is not None)
+                    or bool(signaled and signaled.get(Calibration.slot(clock))))
+        clock = _next_boundary(clock, heading, signaled)
     if not informed:
         return None
 
     def bound(which):
-        def pick(clock, heading):
-            rng = duration_range(clock, heading)
+        def pick(clock, heading, signaled=None):
+            found = signaled.get(Calibration.slot(clock)) if signaled else None
+            if found:
+                return found[0] if which == 0 else found[2]
+            rng = duration_range(clock, heading) if heading else None
             return 1.0 if rng is None else rng[which]
         return pick
-    return ride_s(leaving_s, gtfs_s, heading, bound(0)), ride_s(leaving_s, gtfs_s, heading, bound(1))
+    return (ride_s(leaving_s, gtfs_s, heading, bound(0), signaled),
+            ride_s(leaving_s, gtfs_s, heading, bound(1), signaled))
 
 
 @dataclass
@@ -362,7 +403,7 @@ class Network:
         here, end = self.stops[pattern.stops[index]], self.stops[pattern.stops[-1]]
         return "ouest" if end.lon < here.lon else "est"
 
-    def route(self, origin, destination, depart_s):
+    def route(self, origin, destination, depart_s, calibration=None):
         """Jusqu'à 3 itinéraires de `origin` à `destination` (lat, lon), départ à `depart_s` (secondes depuis minuit)."""
         egress = {s: d for s, d in self.near(destination, ACCESS_M)}
         best_ride, best_ready = {}, {}
@@ -383,19 +424,22 @@ class Network:
                     queue[p] = min(i, queue.get(p, i))
             for p, first in queue.items():
                 pattern = self.patterns[p]
+                signaled = calibration.factor_table(pattern) if calibration else None
                 board = None  # (heure de départ de l'arrêt de montée, index de montée, sens)
                 for i in range(first, len(pattern.stops)):
                     s = pattern.stops[i]
                     here = None
                     if board is not None:
-                        here = board[0] + ride_s(board[0], pattern.times[i] - pattern.times[board[1]], board[2])
+                        here = board[0] + ride_s(board[0], pattern.times[i] - pattern.times[board[1]], board[2],
+                                                 signaled=signaled)
                         if here < best_ride.get(s, math.inf):
                             best_ride[s] = here
                             ridden[s] = (here, p, board[1], i, board)
                     if s in marked and s in previous:
                         at = previous[s][0]
                         heading = self.heading(pattern, i)
-                        leaving = at + wait_s(at, heading)
+                        signaled_wait = calibration.wait(pattern, at) if calibration else None
+                        leaving = at + (round(signaled_wait[1] * 60) if signaled_wait else wait_s(at, heading))
                         if not in_service(pattern.vehicule, leaving, heading):
                             continue
                         if board is None or leaving < here:
@@ -416,7 +460,7 @@ class Network:
                 arrival, stop = min(ends)
                 penalized = arrival + TRANSFER_PENALTY_S * (k - 1)
                 if all(penalized < other[0] for other in found):
-                    steps = self._steps(ready, rides, k, stop)
+                    steps = self._steps(ready, rides, k, stop, calibration)
                     steps.append(self._walk(self.stops[stop], None, egress[stop]))
                     found.append((penalized, arrival - depart_s, k - 1, steps))
             # Variante : finir en woro-woro quand la destination est trop loin à pied de l'arrêt (cahier §8.1).
@@ -427,7 +471,7 @@ class Network:
                     far.append((ride[0] + woro_s(d), s, d))
             if far:
                 arrival, stop, d = min(far)
-                steps = self._steps(ready, rides, k, stop) + [self._woro(self.stops[stop], d, destination)]
+                steps = self._steps(ready, rides, k, stop, calibration) + [self._woro(self.stops[stop], d, destination)]
                 with_woro.append((arrival - depart_s, k - 1, steps))
             if not marked:
                 break
@@ -443,14 +487,17 @@ class Network:
         chosen = sorted(sensible or results, key=lambda r: (r[0], r[1]))[:MAX_RESULTS]
         return [self._itinerary(depart_s, duration, transfers, steps) for duration, transfers, steps in chosen]
 
-    def _steps(self, ready, rides, k, stop):
+    def _steps(self, ready, rides, k, stop, calibration=None):
         steps = []
         while True:
             arrival, p, i, j, (leaving, _, _) = rides[k][stop]
             pattern = self.patterns[p]
             board_stop = self.stops[pattern.stops[i]]
             heading = self.heading(pattern, i)
-            rng = ride_range(leaving, pattern.times[j] - pattern.times[i], heading)
+            signaled = calibration.factor_table(pattern) if calibration else None
+            rng = ride_range(leaving, pattern.times[j] - pattern.times[i], heading, signaled)
+            from_reports = bool(signaled and any(signaled.get(Calibration.slot(c)) for c in
+                                                 (leaving, arrival - 1)))
             steps.append({
                 "type": "vehicule", "vehicule": pattern.vehicule, "ligne_id": pattern.ligne_id,
                 "ligne": pattern.ligne, "ligne_slug": pattern.slug, "direction": pattern.direction,
@@ -459,15 +506,18 @@ class Network:
                 "duree_s": arrival - leaving, "estimee": True,
                 # « temoignage » : table par tranche et par sens (DURATION_TABLE), dès qu'une des tranches
                 # traversées est renseignée ; « gtfs » : aucune ne l'est, temps du GTFS, fixe à toute heure.
-                "duree_source": "temoignage" if rng else "gtfs",
+                "duree_source": "signalements" if rng and from_reports else "temoignage" if rng else "gtfs",
                 "fourchette_duree_min": [round(rng[0] / 60), None if rng[1] is None else round(rng[1] / 60)]
                 if rng else None,
             })
             k -= 1
             at, source = ready[k][board_stop.id]
-            rng = wait_range(at, heading)
+            signaled_wait = calibration.wait(pattern, at) if calibration else None
+            rng = ([round(signaled_wait[0]), round(signaled_wait[2])] if signaled_wait
+                   else wait_range(at, heading))
             steps.append({"type": "attente", "arret": self._stop(board_stop), "duree_s": leaving - at,
-                          "fourchette_min": list(rng) if rng else None, "estimee": True})
+                          "fourchette_min": list(rng) if rng else None, "estimee": True,
+                          "source": "signalements" if signaled_wait else "temoignage" if rng else "inconnu"})
             if source[0] == "depart":
                 steps.append(self._walk(None, board_stop, source[1]))
                 break

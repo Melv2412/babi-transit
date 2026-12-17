@@ -103,6 +103,49 @@ class DirectTrip(SimpleTestCase):
         self.assertEqual(self.net.route((LAT, -3.90), (LAT, -3.80), 5 * H), [])
 
 
+class Signalements(SimpleTestCase):
+    """Les temps signalés et confirmés remplacent le témoignage, tranche par tranche."""
+
+    def setUp(self):
+        stops, line = west_line()  # ligne 10, direction « C », 1200 s de GTFS
+        self.net = Network(stops, [line])
+        self.slot = engine.Calibration.slot(7 * H)  # 06-12
+
+    def trajet(self, calibration, at=7 * H):
+        [it] = self.net.route((LAT, -3.80), (LAT, -3.90), at, calibration)
+        return it
+
+    def test_attente_signalee(self):
+        cal = engine.Calibration(waits={(10, "C"): {self.slot: (8, 10, 14)}})
+        it = self.trajet(cal)
+        wait = it["etapes"][0]
+        self.assertEqual((wait["duree_s"], wait["fourchette_min"], wait["source"]), (600, [8, 14], "signalements"))
+        # sans signalement : le témoignage (10 à 60 min, on compte 35)
+        self.assertEqual(self.trajet(None)["etapes"][0]["source"], "temoignage")
+
+    def test_duree_signalee(self):
+        cal = engine.Calibration(factors={(10, "C"): {self.slot: (1.5, 2.0, 2.5)}})
+        ride = self.trajet(cal)["etapes"][-1]
+        self.assertEqual(ride["duree_s"], 2400)  # 20 min de GTFS x 2
+        self.assertEqual(ride["duree_source"], "signalements")
+        self.assertEqual(ride["fourchette_duree_min"], [30, 50])
+
+    def test_autre_tranche_garde_le_temoignage(self):
+        cal = engine.Calibration(waits={(10, "C"): {self.slot: (8, 10, 14)}})
+        it = self.trajet(cal, 13 * H)  # 12-16 : rien de signalé
+        self.assertEqual(it["etapes"][0]["source"], "temoignage")
+
+    def test_ligne_hors_corridor(self):
+        # Un signalement s'applique aussi à une ligne que le témoignage ne couvre pas.
+        stops, line = west_line()
+        line.temoignage = False
+        net = Network(stops, [line])
+        cal = engine.Calibration(waits={(10, "C"): {self.slot: (4, 5, 6)}},
+                                 factors={(10, "C"): {self.slot: (1.0, 1.5, 2.0)}})
+        [it] = net.route((LAT, -3.80), (LAT, -3.90), 7 * H, cal)
+        self.assertEqual((it["etapes"][0]["duree_s"], it["etapes"][1]["duree_s"]), (300, 1800))
+
+
 class Direction(SimpleTestCase):
     def test_wait_depends_on_heading(self):
         stops, west = west_line()

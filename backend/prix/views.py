@@ -36,6 +36,26 @@ def _entier(data, cle):
         raise Refus({cle: "attendu : un identifiant"})
 
 
+COURSES = {"woro_bassam": "Woro-woro de Bassam", "woro_woro_intercommunal": "Taxi compteur"}
+
+
+def _lieu(data, cle):
+    valeur = " ".join(str(data.get(cle) or "").split())
+    if not valeur:
+        raise Refus({cle: "attendu : le nom du lieu"})
+    return valeur[:300]
+
+
+def resoudre_course(data):
+    """(Troncon, véhicule, libellé) d'une course : `depuis_lieu`, `vers_lieu` et `vehicule`."""
+    vehicule = data.get("vehicule")
+    if vehicule not in COURSES:
+        raise Refus({"vehicule": "attendu : " + " ou ".join(COURSES)})
+    depuis, vers = _lieu(data, "depuis_lieu"), _lieu(data, "vers_lieu")
+    return (Troncon("", depuis_lieu=depuis.casefold(), vers_lieu=vers.casefold()), vehicule,
+            f"{COURSES[vehicule]} · {depuis} → {vers}")
+
+
 def resoudre(data):
     """(Troncon, ligne, libellé) à partir de `ligne`, `depuis`, `vers` (identifiants de l'API)."""
     try:
@@ -67,13 +87,15 @@ def _heure_paiement(valeur, maintenant):
     return paye
 
 
-def _montant(valeur):
+def _montant(valeur, vehicule=""):
     try:
         montant = int(valeur)
     except (TypeError, ValueError):
         raise Refus({"montant_fcfa": "attendu : un montant en FCFA"})
     if not calcul.MIN_FCFA <= montant <= calcul.MAX_FCFA:  # RG02
         raise Refus({"montant_fcfa": f"le prix doit être entre {calcul.MIN_FCFA} et {calcul.MAX_FCFA} FCFA"})
+    if not calcul.est_rond(montant, vehicule):  # les prix sont des montants ronds
+        raise Refus({"montant_fcfa": "les prix sont des montants ronds : 100, 200, 500, 1 100 FCFA…"})
     return montant
 
 
@@ -85,14 +107,20 @@ def _public(r):
 @api_view(["GET", "POST"])
 @permission_classes([IsAuthenticatedOrReadOnly])
 def fares(request):
-    """GET ?ligne=&depuis=&vers= : prix du tronçon. POST : signaler un prix (contributeur, F7)."""
+    """GET ?ligne=&depuis=&vers= : prix du tronçon. POST : signaler un prix (contributeur, F7).
+    Une course (woro-woro) se désigne par `vehicule`, `depuis_lieu` et `vers_lieu` à la place de la ligne."""
     data = request.query_params if request.method == "GET" else request.data
     try:
-        troncon, ligne, libelle = resoudre(data)
+        if data.get("vehicule"):
+            troncon, vehicule, libelle = resoudre_course(data)
+            ligne, version = None, None
+        else:
+            troncon, ligne, libelle = resoudre(data)
+            vehicule, version = ligne.agence.type, ligne.version.numero
         if request.method == "GET":
-            return Response({"libelle": libelle, **calcul.estimation(troncon, vehicule=ligne.agence.type)})
+            return Response({"libelle": libelle, **calcul.estimation(troncon, vehicule=vehicule)})
         maintenant = timezone.now()
-        montant = _montant(data.get("montant_fcfa"))
+        montant = _montant(data.get("montant_fcfa"), vehicule)
         paye = _heure_paiement(data.get("paye_le"), maintenant)
         refus = calcul.refus_limites(request.user, troncon, maintenant)  # RG05
         if refus:
@@ -103,11 +131,12 @@ def fares(request):
     ref = calcul.reference(troncon, maintenant)
     r = FareReport.objects.create(
         user=request.user, ligne_gtfs_id=troncon.ligne, depuis_gtfs_stop_id=troncon.depuis,
-        vers_gtfs_stop_id=troncon.vers, type_vehicule=ligne.agence.type, version_numero=ligne.version.numero,
+        vers_gtfs_stop_id=troncon.vers, depuis_lieu=troncon.depuis_lieu, vers_lieu=troncon.vers_lieu,
+        type_vehicule=vehicule, version_numero=version or 0,
         libelle=libelle[:500], montant_fcfa=montant, paye_le=paye, cree_le=maintenant, reference_fcfa=ref,
         statut=S.A_VERIFIER if calcul.est_aberrant(montant, ref) else S.VALIDE)  # RG04
     return Response({**_public(r), "message": MESSAGES[r.statut],
-                     "prix": calcul.estimation(troncon, vehicule=ligne.agence.type)},
+                     "prix": calcul.estimation(troncon, vehicule=vehicule)},
                     status=status.HTTP_201_CREATED)
 
 

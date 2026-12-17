@@ -8,13 +8,14 @@
   différents sur les 60 derniers jours.
 Pas de signalement aberrant à modérer en V1 : les bornes suffisent, l'administrateur peut rejeter dans l'admin.
 """
+from collections import defaultdict
 from datetime import timedelta
 from statistics import median
 
 from django.utils import timezone
 
 from prix.calcul import quantile
-from routing.engine import SLOTS
+from routing.engine import SLOTS, Calibration
 
 from .models import DurationReport, Statut, WaitReport
 
@@ -79,6 +80,36 @@ def durees_par_tranche(ligne_gtfs_id, direction, depuis="", vers="", maintenant=
         rows = rows.filter(depuis_gtfs_stop_id=depuis, vers_gtfs_stop_id=vers)
         return _par_tranche([(r.tranche, r.user_id, r.duree_s / 60) for r in rows])
     return _par_tranche([(r.tranche, r.user_id, r.duree_s / r.duree_gtfs_s) for r in rows if r.duree_gtfs_s])
+
+
+def calibrage(version, maintenant=None):
+    """Ce que lit le moteur d'itinéraire : par ligne et par sens de `version`, les tranches **confirmées**
+    (3 contributeurs sur 60 jours) avec leurs quartiles. Une tranche non confirmée garde le témoignage.
+    Les durées sont des facteurs sur le temps du GTFS ; les attentes, des minutes."""
+    from transport.models import Route
+    maintenant = maintenant or timezone.now()
+    depuis = maintenant - FENETRE
+    attentes, durees = defaultdict(list), defaultdict(list)
+    for g, d, t, u, v in WaitReport.objects.filter(statut=Statut.VALIDE, signale_le__gte=depuis).values_list(
+            "ligne_gtfs_id", "direction", "tranche", "user_id", "attente_min"):
+        attentes[(g, d, t)].append((u, v))
+    for g, d, t, u, s, gtfs in DurationReport.objects.filter(
+            statut=Statut.VALIDE, monte_le__gte=depuis, duree_gtfs_s__gt=0).values_list(
+            "ligne_gtfs_id", "direction", "tranche", "user_id", "duree_s", "duree_gtfs_s"):
+        durees[(g, d, t)].append((u, s / gtfs))
+    if not attentes and not durees:
+        return Calibration()
+    lignes = {g: pk for pk, g in Route.objects.filter(
+        version=version, gtfs_id__in={k[0] for k in [*attentes, *durees]}).values_list("pk", "gtfs_id")}
+
+    def table(groupes):
+        out = {}
+        for (g, d, t), valeurs in groupes.items():
+            r = resume(valeurs)
+            if r["statut"] == "confirme" and g in lignes:
+                out.setdefault((lignes[g], d), {})[TRANCHES.index(t)] = (r["p25"], r["mediane"], r["p75"])
+        return out
+    return Calibration(waits=table(attentes), factors=table(durees))
 
 
 def refus_limites(user, modele, filtre, champ_date, maintenant):

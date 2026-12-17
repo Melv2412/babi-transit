@@ -8,6 +8,7 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from prix.affichage import prix_itineraires
+from temps.calcul import calibrage
 
 from .engine import Network
 from .loader import network
@@ -50,7 +51,7 @@ def itineraries(request):
     version, net = network()
     if net is None:
         return Response({"erreurs": {"donnees": "aucune version importée"}}, status=503)
-    results = net.route(origin, destination, at)
+    results = net.route(origin, destination, at, calibrage(version))
     prix_itineraires(results)
     taxi = net.taxi(origin, destination)
     if taxi and taxi["vehicule"] == "woro_bassam":
@@ -64,8 +65,9 @@ def itineraries(request):
         results = [r for r in results if r["duree_s"] < walk["duree_s"]]
     return Response({
         "version": version.numero,
-        "avertissement": ("Attentes et durées estimées à partir d'un seul témoignage, par tranche horaire et par sens "
-                          "(duree_source « temoignage »). Sans information pour la tranche, le temps en véhicule est "
+        "avertissement": ("Attentes et durées estimées par tranche horaire et par sens : d'après les signalements "
+                          "confirmés (3 contributeurs) quand il y en a (« signalements »), sinon d'après un seul "
+                          "témoignage (« temoignage »). Sans information pour la tranche, le temps en véhicule est "
                           "celui du GTFS 2023 (duree_source « gtfs ») : fixe à toute heure, il ignore les embouteillages."),
         "itineraires": results,
         "taxi": taxi,

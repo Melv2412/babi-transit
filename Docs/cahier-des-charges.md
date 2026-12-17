@@ -321,7 +321,7 @@ V1 : module `transport/publication.py`, commande `manage.py publier_jeu --sortie
 **Contributions**
 
 - **User** — `id`, `email`, `pseudo`, `role`, `cree_le`
-- **FareReport** — `id`, `user_id`, `route_id`, `depuis_stop_id`, `vers_stop_id`, `type_vehicule`, `depuis_lieu_id`, `vers_lieu_id` (course : lieux à la place de la ligne et des arrêts), `montant_fcfa`, `paye_le`, `statut` (non confirmé / confirmé / à vérifier / rejeté / supprimé)
+- **FareReport** — `id`, `user_id`, `route_id`, `depuis_stop_id`, `vers_stop_id`, `type_vehicule`, `depuis_lieu`, `vers_lieu` (course : noms de lieux, en minuscules, à la place de la ligne et des arrêts), `montant_fcfa`, `paye_le`, `statut` (non confirmé / confirmé / à vérifier / rejeté / supprimé)
 - **WaitReport** — `id`, `user_id`, `stop_id`, `route_id`, `direction`, `attente_min`, `signale_le`
 - **DurationReport** — `id`, `user_id`, `route_id`, `depuis_stop_id`, `vers_stop_id`, `monte_le`, `arrive_le`, `tranche`
 - **CorrectionReport** — `id`, `user_id`, `type`, `cible_id`, `geometrie`, `payload` (JSON), `statut`, `nb_confirmations`, `appliquee_dans` (version qui l'intègre), `fusionne_avec` (doublon)
@@ -351,7 +351,7 @@ V1 : module `transport/publication.py`, commande `manage.py publier_jeu --sortie
 | POST | `/api/auth/refresh/` | Public | Nouvelle paire de jetons ; l'ancien jeton de rafraîchissement est révoqué |
 | POST | `/api/auth/logout/` | Public | Révoque le jeton de rafraîchissement |
 | GET | `/api/auth/me/` | Contributeur | Profil : pseudo, email, date d'inscription |
-| GET | `/api/fares/?ligne=&depuis=&vers=` | Public | Prix médian (seuil pour une course intercommunale), fourchette P25–P75 et statut (RG03). Identifiants de ligne et d'arrêts de l'API ; `depuis`/`vers` absents pour une voiture 6 places |
+| GET | `/api/fares/?ligne=&depuis=&vers=` | Public | Prix médian (seuil pour une course intercommunale), fourchette P25–P75 et statut (RG03). Identifiants de ligne et d'arrêts de l'API ; `depuis`/`vers` absents pour une voiture 6 places. Une course (woro-woro) se désigne par `vehicule` (`woro_bassam` ou `woro_woro_intercommunal`), `depuis_lieu` et `vers_lieu` (noms de lieux) à la place de la ligne. Les prix signalés sont des montants ronds (centaines ; 250 pour un woro-woro communal) et la médiane affichée est arrondie de même |
 | POST | `/api/fares/` | Contributeur | Signaler un prix : `ligne`, `depuis`, `vers`, `montant_fcfa`, `paye_le` (ISO 8601, 2 dernières heures) |
 | GET | `/api/fares/mine/` | Contributeur | Ses signalements des 30 derniers jours |
 | DELETE | `/api/fares/{id}/` | Contributeur | Supprimer son signalement, pendant 1 h (RG13) |
