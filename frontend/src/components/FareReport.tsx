@@ -9,7 +9,9 @@ import { useSession } from "@/lib/session";
 import type { FareTarget } from "@/lib/types";
 
 // F7 : montant (boutons rapides + saisie libre), tronçon pré-rempli, heure du paiement modifiable sur 2 h.
-const QUICK = [100, 150, 200, 250, 300, 500, 1000];
+// Les prix sont des montants ronds : des centaines pour tous les véhicules, et 250 pour un woro-woro communal.
+const QUICK = [100, 200, 300, 500, 1000, 1500, 2000];
+const QUICK_WORO = [100, 200, 250, 300, 500, 1000];
 const WHEN = [
   { label: "À l'instant", minutes: 0 },
   { label: "Il y a 30 min", minutes: 30 },
@@ -62,6 +64,9 @@ function Sheet({ target, close, onSent }: { target: FareTarget; close: () => voi
   const [queued, setQueued] = useState(false);
 
   const value = amount ?? (other ? Number(other) : null);
+  const communal = target.course?.vehicule === "woro_bassam" || target.vehicule === "woro_communal";
+  const quick = communal ? QUICK_WORO : QUICK;
+  const round = value === null || value % 100 === 0 || (communal && value === 250);
 
   async function submit() {
     if (!value) return;
@@ -161,7 +166,7 @@ function Sheet({ target, close, onSent }: { target: FareTarget; close: () => voi
         <fieldset>
           <legend className="mb-2 text-sm font-medium">Montant (FCFA)</legend>
           <div className="grid grid-cols-4 gap-2">
-            {QUICK.map((q) => (
+            {quick.map((q) => (
               <button
                 key={q}
                 type="button"
@@ -178,9 +183,9 @@ function Sheet({ target, close, onSent }: { target: FareTarget; close: () => voi
             <input
               type="number"
               inputMode="numeric"
-              min={50}
+              min={communal ? 50 : 100}
               max={5000}
-              step={25}
+              step={communal ? 50 : 100}
               placeholder="Autre"
               aria-label="Autre montant en FCFA"
               value={other}
@@ -191,6 +196,7 @@ function Sheet({ target, close, onSent }: { target: FareTarget; close: () => voi
               className={`min-h-12 rounded-xl border-2 px-2 text-center text-base focus:border-ink ${other ? "border-brand-600" : "border-line"}`}
             />
           </div>
+          {!round && <p className="mt-1 text-sm text-red-700">Les prix sont des montants ronds : 100, 200, 500, 1 100 FCFA…</p>}
           {errors.montant_fcfa && <p className="mt-1 text-sm text-red-700">{errors.montant_fcfa}</p>}
         </fieldset>
 
@@ -219,7 +225,7 @@ function Sheet({ target, close, onSent }: { target: FareTarget; close: () => voi
         <button
           type="button"
           onClick={submit}
-          disabled={!value || busy}
+          disabled={!value || !round || busy}
           className="btn-primary"
         >
           {busy ? "Envoi…" : value ? `Envoyer ${fcfa(value)} FCFA` : "Choisis un montant"}

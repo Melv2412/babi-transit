@@ -25,9 +25,7 @@ export interface Sent extends MyFare {
 
 export async function sendFare(target: FareTarget, montant: number, payeLe: Date) {
   const body = {
-    ligne: target.ligne,
-    depuis: target.depuis,
-    vers: target.vers,
+    ...(target.course ?? { ligne: target.ligne, depuis: target.depuis, vers: target.vers }),
     montant_fcfa: montant,
     paye_le: payeLe.toISOString(),
   };

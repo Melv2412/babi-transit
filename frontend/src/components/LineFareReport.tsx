@@ -3,6 +3,7 @@
 import { useState } from "react";
 import FarePrice from "./FarePrice";
 import FareReport from "./FareReport";
+import TimeReport from "./TimeReport";
 import type { Direction, RouteDetail } from "@/lib/types";
 
 /** Signaler un prix depuis la page d'une ligne : un prix par ligne en voiture 6 places, sinon par tronçon. */
@@ -41,8 +42,8 @@ export default function LineFareReport({ ligne, nom, type, sens, prix }: {
 
   return (
     <section className="card p-4">
-      <h2 className="text-lg font-bold">Tu as payé combien ?</h2>
-      <p className="text-sm text-stone-600">Choisis où tu es monté et descendu, puis ton prix. Il aide les autres ; ton nom n&apos;est jamais affiché.</p>
+      <h2 className="text-lg font-bold">Tu as pris cette ligne ?</h2>
+      <p className="text-sm text-stone-600">Choisis où tu es monté et descendu, puis signale ton prix, ton attente ou la durée du trajet. Ça aide les autres ; ton nom n&apos;est jamais affiché.</p>
       <div className="mt-3 grid gap-3 sm:grid-cols-3">
         {sens.length > 1 && (
           <label className="flex flex-col gap-1 text-sm font-medium">
@@ -98,8 +99,14 @@ export default function LineFareReport({ ligne, nom, type, sens, prix }: {
       <p className="mt-3 text-sm text-stone-600">
         {a.nom} → {b.nom} : <FarePrice prix={known} vehicule={type} />
       </p>
-      <div className="mt-2">
-        <FareReport target={{ ligne, depuis: a.id, vers: b.id, libelle: `${nom} · ${a.nom} → ${b.nom}` }} />
+      <div className="mt-2 flex flex-wrap gap-2">
+        <FareReport target={{ ligne, depuis: a.id, vers: b.id, vehicule: type, libelle: `${nom} · ${a.nom} → ${b.nom}` }} />
+        <TimeReport
+          target={{ kind: "attente", ligne, arret: a.id, direction: sens[dir].direction, libelle: `${nom} · ${a.nom} → ${sens[dir].direction}` }}
+        />
+        <TimeReport
+          target={{ kind: "duree", ligne, depuis: a.id, vers: b.id, direction: sens[dir].direction, libelle: `${nom} · ${a.nom} → ${b.nom}` }}
+        />
       </div>
     </section>
   );

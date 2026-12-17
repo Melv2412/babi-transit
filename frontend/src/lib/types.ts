@@ -23,6 +23,8 @@ export interface WaitStep {
   arret: StopRef;
   duree_s: number;
   fourchette_min: Range | null;
+  /** D'où vient la fourchette : signalements confirmés, témoignage, ou rien. */
+  source?: "signalements" | "temoignage" | "inconnu";
   estimee: true;
 }
 
@@ -37,7 +39,7 @@ export interface RideStep {
   descente: StopRef;
   arrets: StopRef[];
   duree_s: number;
-  duree_source: "temoignage" | "gtfs";
+  duree_source: "signalements" | "temoignage" | "gtfs";
   fourchette_duree_min: Range | null;
   estimee: true;
   prix?: FareEstimate;
@@ -194,10 +196,14 @@ export interface FareEstimate {
 
 /** Le tronçon visé par un signalement : identifiants de l'API ; sans arrêts pour une voiture 6 places. */
 export interface FareTarget {
-  ligne: number;
+  ligne?: number;
   depuis?: number;
   vers?: number;
+  /** Course en woro-woro : pas de ligne ni d'arrêts, le tronçon est le couple de lieux. */
+  course?: { vehicule: string; depuis_lieu: string; vers_lieu: string };
   libelle: string;
+  /** Type de transport (gbaka, woro_communal…), quand on le connaît : règle les montants proposés. */
+  vehicule?: string;
 }
 
 /** Un signalement de prix du contributeur connecté. */

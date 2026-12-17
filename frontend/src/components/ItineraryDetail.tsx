@@ -127,7 +127,9 @@ function StepRow({ step: s, from, to, last }: { step: Step; from: Endpoint; to: 
           Attends à <StopLink stop={s.arret} />
         </p>
         <p className="text-sm text-stone-600">
-          {s.fourchette_min ? `attente estimée : ${range(s.fourchette_min)}` : "attente inconnue à cette heure"}
+          {s.fourchette_min
+            ? `attente estimée : ${range(s.fourchette_min)}${s.source === "signalements" ? " · d'après les signalements" : ""}`
+            : "attente inconnue à cette heure"}
         </p>
       </>
     );
@@ -165,7 +167,12 @@ function StepRow({ step: s, from, to, last }: { step: Step; from: Endpoint; to: 
             <dt className="text-stone-600">Trajet</dt>
             <dd className="font-semibold">
               {s.fourchette_duree_min ? (
-                range(s.fourchette_duree_min)
+                <>
+                  {range(s.fourchette_duree_min)}
+                  {s.duree_source === "signalements" && (
+                    <span className="font-normal text-stone-600"> · d&apos;après les signalements</span>
+                  )}
+                </>
               ) : (
                 <>
                   ~{minutes(s.duree_s)} <span className="font-normal text-stone-600">(GTFS 2023, sans information pour cette heure)</span>
@@ -223,6 +230,18 @@ function StepRow({ step: s, from, to, last }: { step: Step; from: Endpoint; to: 
         <p className="text-sm text-stone-600">
           {priceRange(s.prix_fcfa)} FCFA{s.prix_a_negocier ? " · à négocier · prix indicatif selon la distance" : " · prix habituel"}
         </p>
+        {/* Un lieu « Ma position » ne se retrouve pas d'un utilisateur à l'autre : pas de signalement. */}
+        {(s.de ?? from).nom !== "Ma position" && to.nom !== "Ma position" && (
+        <div className="mt-2">
+          <FareReport
+            target={{
+              vehicule: s.vehicule === "woro_bassam" ? "woro_communal" : s.vehicule,
+              course: { vehicule: s.vehicule, depuis_lieu: (s.de ?? from).nom, vers_lieu: to.nom },
+              libelle: `${vehicle(s.vehicule)} · ${(s.de ?? from).nom} → ${to.nom}`,
+            }}
+          />
+        </div>
+        )}
       </>
     );
   }

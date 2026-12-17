@@ -49,6 +49,14 @@ export default function About() {
         </p>
       </header>
 
+      <Section title="Version bêta">
+        <p>
+          Babi Transit est en <strong>bêta</strong> : il fonctionne, mais il est en cours de construction. Des lignes,
+          des temps et des prix manquent encore ou sont des estimations, et ils s&apos;améliorent avec les signalements
+          des usagers.
+        </p>
+      </Section>
+
       <Section title="Des informations indicatives">
         <p>
           Babi Transit n&apos;est lié à aucun transporteur ni à aucune autorité. Les lignes, les temps et les prix sont
@@ -70,11 +78,14 @@ export default function About() {
           ajoutés, arrêts corrigés, autres noms d&apos;arrêts, lignes ajoutées ou retirées.
         </p>
         <p>
-          <strong>Attentes et durées</strong> : estimées par tranche horaire et par sens à partir de témoignages ; sans
-          information, le temps indiqué est celui du GTFS. Elles portent la mention « estimé ».
+          <strong>Attentes et durées</strong> : estimées par tranche horaire et par sens. Dès que 3 personnes différentes
+          ont signalé leur attente ou la durée de leur trajet sur une même ligne, dans le même sens et la même tranche
+          horaire (sur 60 jours), c&apos;est la médiane de ces signalements qui est utilisée. Sinon, ce sont des
+          témoignages ; et sans information, le temps indiqué est celui du GTFS. Elles portent la mention « estimé ».
         </p>
         <p>
-          <strong>Prix</strong> : médiane des prix signalés par les usagers sur les 60 derniers jours. Un prix est « non
+          <strong>Prix</strong> : médiane des prix signalés par les usagers sur les 60 derniers jours, arrondie à un
+          montant rond (les prix se paient en centaines de FCFA ; 250 pour un woro-woro communal). Un prix est « non
           confirmé » tant qu&apos;il n&apos;a pas été signalé par au moins 3 personnes différentes. Un prix très éloigné
           des autres est mis en vérification avant d&apos;être affiché.
         </p>
@@ -82,8 +93,12 @@ export default function About() {
           <strong>Recherche de lieux</strong> : arrêts du réseau, plus les écoles, marchés, hôpitaux, quartiers… et
           contours des communes tirés d&apos;OpenStreetMap (licence ODbL). Une phrase comme « de Yopougon à
           Treichville » est découpée par le serveur ; si elle est trop libre, elle est confiée à un
-          modèle de langage (Groq). Les recherches et le lieu choisi sont enregistrés pour améliorer les résultats,
-          sans compte, sans position et sans adresse IP.
+          modèle de langage (Groq).
+        </p>
+        <p>
+          <strong>Recherches enregistrées</strong> : pour mesurer et améliorer la recherche, Babi Transit garde le texte
+          que tu tapes, les lieux proposés, celui que tu choisis et la date. Rien ne les relie à toi : ni compte, ni
+          position, ni adresse IP. Tape donc un lieu ou un trajet, jamais une information personnelle.
         </p>
         <p>
           <strong>Fond de carte</strong> : ©{" "}
@@ -96,7 +111,8 @@ export default function About() {
 
       <Section title="Contribuer">
         <p>
-          Avec un compte, tu peux signaler le prix que tu as payé et proposer une correction (arrêt manquant ou mal
+          Avec un compte, tu peux signaler le prix que tu as payé, ton temps d&apos;attente et la durée de ton trajet, et
+          proposer une correction (arrêt manquant ou mal
           placé, autre nom, ligne qui a changé ou disparu). Chaque correction est vérifiée avant d&apos;être appliquée,
           et chaque modification des données crée une nouvelle version, avec un journal des changements.
         </p>
