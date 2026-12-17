@@ -15,9 +15,12 @@ Quand la saisie ne nomme pas de commune, ou que la position est inconnue, le ter
 ramené sur 1 avec les poids restants. Le premier lieu est choisi d'office (`auto`) si son score atteint 0,75 et dépasse
 le deuxième d'au moins 0,15.
 
-Le cahier prévoyait pg_trgm dans PostgreSQL. L'index est en mémoire : 2 700 lieux du réseau et 5 800 points d'intérêt
+Le cahier prévoyait pg_trgm dans PostgreSQL. L'index est en mémoire : 2 700 lieux du réseau et 10 000 points d'intérêt
 y tiennent, les points d'intérêt sont un fichier du dépôt (pas d'import dans la base de production) et une recherche
 reste sous les 500 ms visés, sans dépendre d'une extension de la base.
+
+Trois sources : les arrêts (base, par version du réseau), les repères saisis dans l'admin (base, modèle Repere, pour
+les lieux connus absents d'OSM) et les points d'intérêt OSM (fichier transport/data/pois.json).
 """
 import json
 import re
@@ -55,7 +58,9 @@ ABBREVIATIONS = {
 GENERIC = {"marche", "ecole", "eglise", "mosquee", "gare", "station", "pharmacie", "hotel", "banque", "police",
            "mairie", "clinique", "hopital", "supermarche", "boutique", "maquis", "quartier", "village", "college",
            "lycee", "temple", "chapelle", "stade", "parc", "poste", "centre sante", "groupe scolaire", "epp",
-           "eglise catholique", "eglise protestante", "mosquee vendredi", "station service", "terrain", "cimetiere"}
+           "eglise catholique", "eglise protestante", "mosquee vendredi", "station service", "terrain", "cimetiere",
+           "restaurant", "bar", "cafe", "boulangerie", "plage", "rond point", "residence", "fast food", "snack",
+           "maquis restaurant", "bar restaurant", "cave", "kiosque", "night club", "boite de nuit", "auberge"}
 CONTEXT_MAX = 0.85  # nom complété par son quartier et sa commune (« Angré 8e tranche ») : jamais un nom exact
 REST_FACTOR = 0.9  # saisie privée de la commune qu'elle nomme : un peu moins sûre que la saisie entière
 STOP_WORDS = {"le", "la", "les", "l", "de", "du", "des", "d", "a", "au", "aux", "en", "et", "un", "une"}
@@ -179,6 +184,27 @@ def poi_index():
     return Index(entries)
 
 
+REPERE_CACHE_S = 60  # un repère ajouté dans l'admin apparaît dans la recherche en moins d'une minute
+_repere_cache = {}  # "index" -> (instant, index)
+
+
+def repere_index():
+    """Repères ajoutés à la main dans l'admin (modèle Repere), notoriété élevée : ce sont des lieux connus de tous."""
+    hit = _repere_cache.get("index")
+    if hit and time.monotonic() - hit[0] < REPERE_CACHE_S:
+        return hit[1]
+    from .models import Repere
+
+    entries = [{"type": "lieu", "id": f"rep{r.pk}", "slug": None, "nom": r.nom, "alias": list(r.alias),
+                "categorie": r.categorie or "Repère", "commune": r.commune or zone_of(r.position.y, r.position.x),
+                "quartier": zone_of(r.position.y, r.position.x, "quartier"), "lat": round(r.position.y, 6),
+                "lon": round(r.position.x, 6), "notoriete": 0.8, "nb_lignes": None}
+               for r in Repere.objects.filter(actif=True)]
+    index = Index(entries)
+    _repere_cache["index"] = (time.monotonic(), index)
+    return index
+
+
 _stop_cache = {}  # (version, date de création) -> (instant, lieux par slug, index)
 STOP_CACHE_S = {True: 3600, False: 60}  # version publiée : elle ne change plus guère ; brouillon : modération en cours
 
@@ -270,7 +296,7 @@ def resolve(version, text, here=None, limit=5, commune=None):
     _, stops = stop_places(version)
     hubs = commune_hubs(version)
     scored = {}
-    for index in (stops, poi_index()):
+    for index in (stops, repere_index(), poi_index()):
         pool = index.candidates(query) + (index.candidates(rest) if rest and rest != query else [])
         for e, fuzzy in pool:
             key = e["slug"] or e["id"]
@@ -295,10 +321,13 @@ def resolve(version, text, here=None, limit=5, commune=None):
     # Un point d'intérêt qui porte le nom d'un arrêt voisin trouvé lui aussi ferait doublon : on garde l'arrêt.
     found_stops = [e for _, _, e in ranked if e["type"] == "arret"]
     kept = []
+    # De même, un repère de l'admin repris par OSM sous le même nom n'apparaît qu'une fois.
+    def same_place(e, others):
+        return any(k["formes"][0] == e["formes"][0]
+                   and engine.distance_m((k["lat"], k["lon"]), (e["lat"], e["lon"])) < SAME_PLACE_M for k in others)
+
     for s, t, e in ranked:
-        if e["type"] == "lieu" and any(k["formes"][0] == e["formes"][0]
-                                       and engine.distance_m((k["lat"], k["lon"]), (e["lat"], e["lon"])) < SAME_PLACE_M
-                                       for k in found_stops):
+        if e["type"] == "lieu" and same_place(e, found_stops + [k for _, _, k in kept]):
             continue
         kept.append((s, t, e))
         if len(kept) == limit:

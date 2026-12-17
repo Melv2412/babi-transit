@@ -6,7 +6,7 @@ from django.contrib.gis.geos import LineString, Point
 from django.test import SimpleTestCase, TestCase
 
 from . import api, lieux, phrase
-from .models import Agency, DatasetVersion, Route, SearchLog, Stop, StopTime, Trip
+from .models import Agency, DatasetVersion, Repere, Route, SearchLog, Stop, StopTime, Trip
 from .slugs import place_slugs, route_slugs
 
 LAT = 5.30
@@ -149,6 +149,22 @@ class PlacesApi(TestCase):
         self.assertEqual((p["type"], p["categorie"], p["commune"]), ("lieu", "École supérieure", "Treichville"))
         r = self.client.get("/api/places/resolve/", {"q": "grand carrefour"}).json()
         self.assertEqual(r["lieux"][0]["slug"], "grand-carrefour")
+
+    def test_admin_landmark(self):
+        # Un repère saisi dans l'admin : proposé par la recherche, commune déduite, retiré quand on le décoche.
+        lieux._repere_cache.clear()
+        self.addCleanup(lieux._repere_cache.clear)
+        r = Repere.objects.create(nom="Maquis du Phare", alias=["Le Phare"], categorie="Restaurant",
+                                  position=Point(-3.7400, 5.2000))
+        self.assertEqual(r.commune, "Grand-Bassam")
+        [p] = self.client.get("/api/places/resolve/", {"q": "maquis phare"}).json()["lieux"]
+        self.assertEqual((p["type"], p["nom"], p["categorie"], p["commune"]),
+                         ("lieu", "Maquis du Phare", "Restaurant", "Grand-Bassam"))
+        self.assertEqual(self.client.get("/api/places/resolve/", {"q": "le phare"}).json()["lieux"][0]["nom"],
+                         "Maquis du Phare")  # par son autre nom
+        Repere.objects.filter(pk=r.pk).update(actif=False)
+        lieux._repere_cache.clear()  # en vrai : au plus une minute
+        self.assertEqual(self.client.get("/api/places/resolve/", {"q": "maquis phare"}).json()["lieux"], [])
 
     def test_commune_far_from_stops_moves_to_its_station(self):
         # Grand-Bassam : point intérieur en brousse, à 2 km du seul arrêt desservi ; Treichville : à côté d'un arrêt.

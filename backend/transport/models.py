@@ -124,6 +124,39 @@ class Correction(models.Model):
         verbose_name_plural = "journal des écarts au GTFS"
 
 
+class Repere(models.Model):
+    """Lieu connu ajouté à la main dans l'admin (hôtel, maquis, boutique, carrefour…), absent d'OpenStreetMap.
+
+    La recherche le propose comme un point d'intérêt : seule sa position compte, le calcul d'itinéraire trouve les
+    arrêts proches. Il ne dépend pas d'une version du réseau : un repère reste vrai quand les lignes changent.
+    """
+    nom = models.CharField(max_length=150)
+    alias = ArrayField(models.CharField(max_length=100), default=list, blank=True,
+                       help_text="Autres noms usuels, séparés par des virgules (ex. « Mak et Mirmont, Mak »).")
+    categorie = models.CharField("catégorie", max_length=60, default="Repère",
+                                 help_text="Affichée sous le nom : Hôtel, Restaurant, Plage, Boutique, Carrefour…")
+    position = models.PointField(srid=4326, help_text="Clique sur la carte à l'endroit du lieu.")
+    commune = models.CharField(max_length=100, blank=True,
+                               help_text="Laisse vide : elle est déduite de la position.")
+    actif = models.BooleanField(default=True, help_text="Décoche pour retirer le repère de la recherche.")
+    cree_le = models.DateTimeField("créé le", auto_now_add=True)
+    modifie_le = models.DateTimeField("modifié le", auto_now=True)
+
+    class Meta:
+        ordering = ["nom"]
+        verbose_name = "repère"
+        verbose_name_plural = "repères"
+
+    def __str__(self):
+        return self.nom
+
+    def save(self, *args, **kwargs):
+        if not self.commune and self.position:
+            from .lieux import zone_of
+            self.commune = zone_of(self.position.y, self.position.x) or ""
+        super().save(*args, **kwargs)
+
+
 class SearchLog(models.Model):
     """Journal de recherche (F2) : une saisie, les lieux proposés et celui choisi. Sert à mesurer la recherche sur de
     vraies requêtes (`manage.py evaluer_lieux --journal`). Ni compte, ni position, ni adresse IP."""

@@ -155,8 +155,12 @@ export default function Home({
       <SiteHeader size="md" />
 
       {/* Le « pare-brise » du gbaka : bloc vert, la question en crème, la recherche dedans (refonte V2). */}
-      <section className="sticker relative -mx-4 flex flex-col gap-4 overflow-hidden rounded-b-[28px] bg-leaf-700 px-4 pt-5 pb-6 text-cream sm:mx-0 sm:rounded-3xl sm:p-6">
-        <span aria-hidden className="pointer-events-none absolute -top-8 -right-10 size-44 rounded-full bg-sun-400/15" />
+      {/* Pas d'overflow-hidden ici : la liste des propositions doit pouvoir déborder du bloc vert. Seul le cercle
+          décoratif est rogné, par son propre cadre. */}
+      <section className="sticker relative z-10 -mx-4 flex flex-col gap-4 rounded-b-[28px] bg-leaf-700 px-4 pt-5 pb-6 text-cream sm:mx-0 sm:rounded-3xl sm:p-6">
+        <span aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
+          <span className="absolute -top-8 -right-10 size-44 rounded-full bg-sun-400/15" />
+        </span>
         <div className="relative">
           <h1 className="text-[2rem] leading-tight font-extrabold text-white sm:text-4xl">On va où ?</h1>
           <p className="mt-1 text-[0.95rem] text-leaf-100">

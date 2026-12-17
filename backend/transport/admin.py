@@ -85,6 +85,22 @@ class RouteAdmin(BrouillonSeulement, admin.ModelAdmin):
         return badge("Utilisable", "ok") if obj.statut == models.Route.Statut.OK else badge("À vérifier", "wait")
 
 
+@admin.register(models.Repere)
+class RepereAdmin(admin.GISModelAdmin):
+    """Lieux connus ajoutés à la main : la recherche les propose en moins d'une minute."""
+    list_display = ("nom", "categorie", "commune", "etat", "modifie_le")
+    list_filter = ("actif", "categorie", "commune")
+    search_fields = ("nom", "alias")
+    readonly_fields = ("cree_le", "modifie_le")
+    fields = ("nom", "alias", "categorie", "position", "commune", "actif", "cree_le", "modifie_le")
+    # Carte centrée sur Abidjan, entre Yopougon et Grand-Bassam.
+    gis_widget_kwargs = {"attrs": {"default_lat": 5.32, "default_lon": -3.98, "default_zoom": 11}}
+
+    @admin.display(description="Recherche", ordering="actif")
+    def etat(self, obj):
+        return badge("Proposé", "ok") if obj.actif else badge("Retiré", "off")
+
+
 @admin.register(models.SearchLog)
 class SearchLogAdmin(admin.ModelAdmin):
     """Journal de recherche (F2), en lecture seule."""

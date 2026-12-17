@@ -1,6 +1,9 @@
+from unittest.mock import patch
+
 from django.core.cache import cache
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
+from rest_framework.throttling import SimpleRateThrottle
 
 from .models import Contributeur
 
@@ -108,6 +111,11 @@ class LimitationTests(TestCase):
     def setUp(self):
         cache.clear()
         self.c = APIClient()
+        # Horloge figée : la limite est de 20/min et chaque tentative hache un mot de passe ; sur un poste chargé les
+        # 21 essais dépassaient la minute, la fenêtre se vidait et le 429 attendu n'arrivait jamais.
+        horloge = patch.object(SimpleRateThrottle, "timer", return_value=1_000_000.0)
+        horloge.start()
+        self.addCleanup(horloge.stop)
 
     def login(self, **headers):
         return self.c.post("/api/auth/login/", {"email": "x@example.com", "password": "x"}, format="json", **headers)
