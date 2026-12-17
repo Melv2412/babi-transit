@@ -186,3 +186,7 @@ h3,
 .maplibregl-ctrl-attrib {
   font-size: 11px;
 }
+/* Liens de l'attribution soulignés : sans couleur propre, ils doivent se distinguer du texte (Lighthouse). */
+.maplibregl-ctrl.maplibregl-ctrl-attrib a {
+  text-decoration: underline;
+}

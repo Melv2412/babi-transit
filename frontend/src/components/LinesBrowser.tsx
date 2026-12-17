@@ -12,6 +12,9 @@ export interface LineItem {
   type: string;
 }
 
+/** Lignes affichées d'emblée par type : la page complète pesait ~6 700 éléments (Lighthouse). */
+const FIRST = 20;
+
 const fold = (s: string) =>
   s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -19,6 +22,7 @@ const fold = (s: string) =>
 export default function LinesBrowser({ lines, order }: { lines: LineItem[]; order: string[] }) {
   const [q, setQ] = useState("");
   const [type, setType] = useState<string | null>(null);
+  const [open, setOpen] = useState<string[]>([]); // types dépliés en entier
   const types = useMemo(() => order.filter((t) => lines.some((l) => l.type === t)), [lines, order]);
 
   const groups = useMemo(() => {
@@ -67,13 +71,18 @@ export default function LinesBrowser({ lines, order }: { lines: LineItem[]; orde
         <p className="card p-4 text-sm text-stone-600">Aucune ligne ne correspond à « {q} ».</p>
       )}
 
-      {groups.map((g) => (
+      {groups.map((g) => {
+        // Une recherche montre tout ce qu'elle trouve ; sinon on déplie à la demande.
+        const all = q.trim() !== "" || open.includes(g.type);
+        const visible = all ? g.lines : g.lines.slice(0, FIRST);
+        const rest = g.lines.length - visible.length;
+        return (
         <section key={g.type} className="flex flex-col gap-2">
           <h2 className="text-sm font-bold text-stone-600" style={{ fontFamily: "var(--font-jakarta)" }}>
             {vehicle(g.type)} ({g.lines.length})
           </h2>
           <ul className="card divide-y divide-line overflow-hidden p-0">
-            {g.lines.map((l) => (
+            {visible.map((l) => (
               <li key={l.slug}>
                 <Link
                   href={`/ligne/${l.slug}`}
@@ -88,8 +97,18 @@ export default function LinesBrowser({ lines, order }: { lines: LineItem[]; orde
               </li>
             ))}
           </ul>
+          {rest > 0 && (
+            <button
+              type="button"
+              className="btn-secondary self-start"
+              onClick={() => setOpen([...open, g.type])}
+            >
+              Voir les {rest} autres
+            </button>
+          )}
         </section>
-      ))}
+        );
+      })}
     </>
   );
 }

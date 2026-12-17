@@ -57,7 +57,10 @@ export default function ItineraryDetail({
   const steps = it.etapes.filter((s) => !(s.type === "marche" && s.distance_m < 5));
   return (
     <article className="card overflow-hidden p-0">
-      <MapView lines={lines} points={points} animate className="h-64 w-full border-b border-line" />
+      {/* Hauteur réservée avant le chargement de la carte : sinon le détail saute vers le bas (CLS). */}
+      <div className="h-64 border-b border-line bg-cream-200">
+        <MapView lines={lines} points={points} animate className="size-full" />
+      </div>
       <div className="p-4">
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -86,7 +89,7 @@ export default function ItineraryDetail({
             <dd className="font-titre text-[1.05rem] font-bold tabular-nums">{it.arrivee}</dd>
           </div>
         </dl>
-        <h3 className="mt-5 mb-3 text-lg font-bold">Étapes</h3>
+        <h2 className="mt-5 mb-3 text-lg font-bold">Étapes</h2>
         <ol className="flex flex-col">
           {steps.map((s, i) => (
             <StepRow key={i} step={s} from={from} to={to} last={i === steps.length - 1} />

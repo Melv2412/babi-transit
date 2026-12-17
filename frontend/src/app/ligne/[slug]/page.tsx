@@ -240,6 +240,13 @@ function SlotTable({ title, slots, current }: { title: string; slots: Slot[]; cu
     <div>
       <h3 className="text-sm font-bold">{title}</h3>
       <table className="mt-1 w-full text-sm">
+        <thead className="sr-only">
+          <tr>
+            <th scope="col">Tranche horaire</th>
+            <td />
+            <th scope="col">Écart entre deux véhicules</th>
+          </tr>
+        </thead>
         <tbody>
           {slots.map((t) => {
             const r = t.fourchette_min;
@@ -247,10 +254,10 @@ function SlotTable({ title, slots, current }: { title: string; slots: Slot[]; cu
             const here = t.de === current;
             return (
               <tr key={t.de} className={`border-b border-line last:border-0 ${here ? "font-semibold" : ""}`}>
-                <td className="py-1.5 pr-2 whitespace-nowrap text-stone-600">
+                <th scope="row" className="py-1.5 pr-2 text-left font-[inherit] whitespace-nowrap text-stone-600">
                   {hourLabel(t.de)} – {hourLabel(t.a)}
                   {here && <span className="sr-only"> (maintenant)</span>}
-                </td>
+                </th>
                 <td className="w-2/5 px-1" aria-hidden>
                   <div className="h-2 overflow-hidden rounded-full bg-cream-200">
                     <div
