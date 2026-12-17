@@ -38,8 +38,8 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="fr" className={`${jakarta.variable} ${bricolage.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col bg-cream pb-[calc(68px+env(safe-area-inset-bottom))] text-ink">
+    <html lang="fr" className={`${jakarta.variable} ${bricolage.variable} antialiased`}>
+      <body className="flex min-h-dvh flex-col bg-cream pb-[calc(68px+env(safe-area-inset-bottom))] text-ink">
         {children}
         <BottomNav />
         <NetworkStatus />

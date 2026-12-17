@@ -22,7 +22,7 @@ export default function BottomNav() {
   return (
     <nav
       aria-label="Navigation principale"
-      className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] print:hidden"
+      className="fixed inset-x-0 bottom-0 z-20 transform-gpu border-t border-line bg-white pb-[env(safe-area-inset-bottom)] print:hidden"
     >
       <ul className="mx-auto grid h-[68px] max-w-xl grid-cols-4">
         {ITEMS.map(({ href, label, Icon, match }) => {
