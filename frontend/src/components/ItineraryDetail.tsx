@@ -6,6 +6,7 @@ import { ChevronUp, Hourglass } from "lucide-react";
 import VehicleIcon from "./VehicleIcon";
 import FarePrice, { totalText } from "./FarePrice";
 import FareReport from "./FareReport";
+import TimeReport from "./TimeReport";
 import type { MapLine, MapPoint } from "./MapView";
 import { lineName, meters, minutes, priceRange, range, vehicle, vehicleTone } from "@/lib/format";
 import type { Endpoint, Itinerary, Step } from "@/lib/types";
@@ -177,12 +178,31 @@ function StepRow({ step: s, from, to, last }: { step: Step; from: Endpoint; to: 
             </dd>
           </dl>
         </div>
-        <div className="mt-2">
+        <div className="mt-2 flex flex-wrap gap-2">
           <FareReport
             target={{
               ligne: s.ligne_id,
               depuis: s.montee.id,
               vers: s.descente.id,
+              libelle: `${lineName(s.ligne)} · ${s.montee.nom} → ${s.descente.nom}`,
+            }}
+          />
+          <TimeReport
+            target={{
+              kind: "attente",
+              ligne: s.ligne_id,
+              arret: s.montee.id,
+              direction: s.direction,
+              libelle: `${lineName(s.ligne)} · ${s.montee.nom} → ${s.direction}`,
+            }}
+          />
+          <TimeReport
+            target={{
+              kind: "duree",
+              ligne: s.ligne_id,
+              depuis: s.montee.id,
+              vers: s.descente.id,
+              direction: s.direction,
               libelle: `${lineName(s.ligne)} · ${s.montee.nom} → ${s.descente.nom}`,
             }}
           />
