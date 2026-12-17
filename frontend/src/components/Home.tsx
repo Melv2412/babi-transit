@@ -165,7 +165,7 @@ export default function Home({
         </div>
         <PlaceSearch
           label="Destination"
-          placeholder="Un lieu, ou « de Yop Sicogi à l'ESATIC »"
+          placeholder="Un lieu, ou « de Yopougon à Treichville »"
           near={from}
           onDark
           onSelect={(p) => go(p)}

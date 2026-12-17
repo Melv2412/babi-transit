@@ -201,7 +201,10 @@ function shortPrice(it: Itinerary): string {
 }
 
 function Summary({ itinerary: it, best, onOpen }: { itinerary: Itinerary; best: boolean; onOpen: () => void }) {
-  const legs = it.etapes.filter((s) => s.type === "vehicule" || s.type === "course" || s.type === "marche");
+  // Les marches de quelques mètres (« 0 m ») sont retirées après coup, pour garder le typage du filtre.
+  const legs = it.etapes
+    .filter((s) => s.type === "vehicule" || s.type === "course" || s.type === "marche")
+    .filter((s) => !(s.type === "marche" && s.distance_m < 5));
   return (
     <button
       type="button"

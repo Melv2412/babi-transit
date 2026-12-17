@@ -53,6 +53,8 @@ export default function ItineraryDetail({
 }) {
   const { lines, points } = mapData(it, from, to);
   const walk = it.etapes.reduce((t, s) => t + (s.type === "marche" ? s.duree_s : 0), 0);
+  // Une marche de quelques mètres (« Marche 0 m ») n'apprend rien : on ne l'affiche pas.
+  const steps = it.etapes.filter((s) => !(s.type === "marche" && s.distance_m < 5));
   return (
     <article className="card overflow-hidden p-0">
       <MapView lines={lines} points={points} animate className="h-64 w-full border-b border-line" />
@@ -86,8 +88,8 @@ export default function ItineraryDetail({
         </dl>
         <h3 className="mt-5 mb-3 text-lg font-bold">Étapes</h3>
         <ol className="flex flex-col">
-          {it.etapes.map((s, i) => (
-            <StepRow key={i} step={s} from={from} to={to} last={i === it.etapes.length - 1} />
+          {steps.map((s, i) => (
+            <StepRow key={i} step={s} from={from} to={to} last={i === steps.length - 1} />
           ))}
         </ol>
       </div>
@@ -129,7 +131,7 @@ function StepRow({ step: s, from, to, last }: { step: Step; from: Endpoint; to: 
     color = rideColor(s.vehicule);
     body = (
       <>
-        <span className={`inline-flex min-h-[26px] items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[0.8rem] font-bold ${vehicleTone(s.vehicule)}`}>
+        <span className={`inline-flex min-h-6.5 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[0.8rem] font-bold ${vehicleTone(s.vehicule)}`}>
           <VehicleIcon vehicule={s.vehicule} className="size-3.5" />
           {vehicle(s.vehicule)}{" "}
           {s.ligne_slug ? (

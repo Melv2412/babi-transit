@@ -13,7 +13,7 @@ interface Props {
   /** Fond foncé (bloc vert de l'accueil) : étiquette en crème. */
   onDark?: boolean;
   onSelect: (p: Endpoint) => void;
-  /** Saisie en forme de phrase (« de Yop Sicogi à l'ESATIC ») : propose de chercher le trajet entier. */
+  /** Saisie en forme de phrase (« de Yopougon à Treichville ») : propose de chercher le trajet entier. */
   onPhrase?: (text: string) => void;
 }
 

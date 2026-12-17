@@ -80,8 +80,8 @@ export default function About() {
         </p>
         <p>
           <strong>Recherche de lieux</strong> : arrêts du réseau, plus les écoles, marchés, hôpitaux, quartiers… et
-          contours des communes tirés d&apos;OpenStreetMap (licence ODbL). Une phrase comme « de Yop Sicogi à
-          l&apos;ESATIC » est découpée par le serveur ; si elle est trop libre, elle est confiée à un
+          contours des communes tirés d&apos;OpenStreetMap (licence ODbL). Une phrase comme « de Yopougon à
+          Treichville » est découpée par le serveur ; si elle est trop libre, elle est confiée à un
           modèle de langage (Groq). Les recherches et le lieu choisi sont enregistrés pour améliorer les résultats,
           sans compte, sans position et sans adresse IP.
         </p>
