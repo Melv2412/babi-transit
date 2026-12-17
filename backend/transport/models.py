@@ -18,6 +18,10 @@ class DatasetVersion(models.Model):
     copie_de = models.PositiveIntegerField(
         null=True, blank=True, help_text="Brouillon de modération : numéro de la version copiée (F11).")
 
+    class Meta:
+        verbose_name = "version du réseau"
+        verbose_name_plural = "versions du réseau"
+
     def __str__(self):
         return f"v{self.numero} — {self.libelle}"
 
@@ -36,6 +40,11 @@ class Agency(models.Model):
 
     class Meta:
         unique_together = [("version", "gtfs_id")]
+        verbose_name = "type de transport"
+        verbose_name_plural = "types de transport"
+
+    def __str__(self):
+        return self.nom
 
 
 class Stop(models.Model):
@@ -51,6 +60,8 @@ class Stop(models.Model):
 
     class Meta:
         unique_together = [("version", "gtfs_stop_id")]
+        verbose_name = "arrêt"
+        verbose_name_plural = "arrêts"
         indexes = [models.Index(fields=["version", "slug"])]
 
 
@@ -69,6 +80,8 @@ class Route(models.Model):
     class Meta:
         unique_together = [("version", "gtfs_id")]
         indexes = [models.Index(fields=["version", "slug"])]
+        verbose_name = "ligne"
+        verbose_name_plural = "lignes"
 
 
 class Trip(models.Model):
@@ -81,6 +94,8 @@ class Trip(models.Model):
 
     class Meta:
         unique_together = [("ligne", "gtfs_id")]
+        verbose_name = "trajet"
+        verbose_name_plural = "trajets"
 
 
 class StopTime(models.Model):
@@ -92,6 +107,8 @@ class StopTime(models.Model):
     class Meta:
         ordering = ["trajet", "sequence"]
         unique_together = [("trajet", "sequence")]
+        verbose_name = "passage"
+        verbose_name_plural = "passages"
 
 
 class Correction(models.Model):
@@ -101,6 +118,10 @@ class Correction(models.Model):
     description = models.TextField()
     source = models.TextField()
     cree_le = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "écart au GTFS"
+        verbose_name_plural = "journal des écarts au GTFS"
 
 
 class SearchLog(models.Model):
@@ -121,6 +142,8 @@ class SearchLog(models.Model):
 
     class Meta:
         ordering = ["-le"]
+        verbose_name = "recherche"
+        verbose_name_plural = "journal des recherches"
 
     def __str__(self):
         return self.requete

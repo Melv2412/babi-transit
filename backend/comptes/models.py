@@ -17,6 +17,8 @@ class Contributeur(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(Lower("pseudo"), name="pseudo_unique_sans_casse")]
+        verbose_name = "contributeur"
+        verbose_name_plural = "contributeurs"
 
     def __str__(self):
         return self.pseudo

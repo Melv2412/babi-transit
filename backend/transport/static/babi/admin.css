@@ -1,0 +1,669 @@
+/*
+ * Habillage de l'admin Django aux couleurs de Babi Transit (frontend/src/app/globals.css) :
+ * rouge gbaka (brand), vert pare-brise (leaf), jaune phares (sun), crème et encre.
+ * Chargé après base.css et dark_mode.css : on redéfinit leurs variables, puis on arrondit et on aère.
+ * Le jaune ne sert jamais de couleur de texte sur fond clair (contraste).
+ */
+
+/* ---------- Thème clair ---------- */
+html[data-theme="light"],
+:root {
+  --bt-brand: #b8321c;
+  --bt-brand-dark: #962713;
+  --bt-brand-soft: #fbe3dc;
+  --bt-leaf: #165f3b;
+  --bt-leaf-dark: #0f4a30;
+  --bt-leaf-soft: #d5ebde;
+  --bt-sun: #f4b71f;
+  --bt-sun-soft: #fdf0c8;
+  --bt-sun-ink: #7a5300;
+  --bt-cream: #faf6ee;
+  --bt-cream-2: #f3ecdd;
+  --bt-line: #e5dccb;
+  --bt-ink: #1c1917;
+  --bt-card: #ffffff;
+  --bt-shadow: 0 1px 2px rgb(28 25 23 / 6%), 0 4px 14px rgb(28 25 23 / 5%);
+
+  --primary: var(--bt-leaf-dark);
+  --secondary: var(--bt-ink);
+  --accent: var(--bt-sun);
+  --primary-fg: #fff;
+
+  --body-fg: #292524;
+  --body-bg: #fffdf9;
+  --body-quiet-color: #6b625a;
+  --body-medium-color: #44403c;
+  --body-loud-color: var(--bt-ink);
+
+  /* L'en-tête reste sombre dans les deux thèmes : couleurs fixes, pas les variables crème qui s'inversent. */
+  --header-color: #e7dfd2;
+  --header-branding-color: #fff;
+  --header-bg: var(--bt-ink);
+  --header-link-color: #faf6ee;
+
+  --breadcrumbs-fg: #57534e;
+  --breadcrumbs-link-fg: var(--bt-brand-dark);
+  --breadcrumbs-bg: var(--bt-cream-2);
+
+  --link-fg: var(--bt-brand-dark);
+  --link-hover-color: #5f1c12;
+  --link-selected-fg: var(--bt-leaf-dark);
+
+  --hairline-color: #efe7d8;
+  --border-color: var(--bt-line);
+
+  --error-fg: #b42318;
+  --message-success-bg: #eef7f1;
+  --message-warning-bg: var(--bt-sun-soft);
+  --message-error-bg: var(--bt-brand-soft);
+
+  --darkened-bg: var(--bt-cream);
+  --selected-bg: var(--bt-cream-2);
+  --selected-row: var(--bt-sun-soft);
+
+  --button-fg: #fff;
+  --button-bg: var(--bt-ink);
+  --button-hover-bg: #44403c;
+  --default-button-bg: var(--bt-leaf);
+  --default-button-hover-bg: var(--bt-leaf-dark);
+  --close-button-bg: #78716c;
+  --close-button-hover-bg: #44403c;
+  --delete-button-bg: var(--bt-brand);
+  --delete-button-hover-bg: var(--bt-brand-dark);
+
+  --object-tools-fg: #fff;
+  --object-tools-bg: var(--bt-leaf);
+  --object-tools-hover-bg: var(--bt-leaf-dark);
+
+  --font-family-primary: "Plus Jakarta Sans", "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+/* ---------- Thème sombre (même logique que dark_mode.css : réglage auto ou choisi) ---------- */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bt-brand-soft: #4a1a10;
+    --bt-leaf-soft: #0c3b27;
+    --bt-sun-soft: #3d2c05;
+    --bt-sun-ink: #f8d25e;
+    --bt-cream: #1f1a16;
+    --bt-cream-2: #2a231d;
+    --bt-line: #3a3129;
+    --bt-card: #1a1613;
+    --bt-shadow: 0 1px 2px rgb(0 0 0 / 40%);
+
+    --primary: var(--bt-leaf);
+    --body-fg: #ede6da;
+    --body-bg: #15120f;
+    --body-quiet-color: #b8ad9c;
+    --body-medium-color: #d6cdbf;
+    --body-loud-color: #fff;
+    --header-bg: #0d0b09;
+    --breadcrumbs-fg: #b8ad9c;
+    --breadcrumbs-link-fg: #ee9a85;
+    --breadcrumbs-bg: var(--bt-cream);
+    --link-fg: #ee9a85;
+    --link-hover-color: #f6c3b4;
+    --link-selected-fg: #73b88f;
+    --hairline-color: #2b241e;
+    --border-color: var(--bt-line);
+    --error-fg: #f28b7a;
+    --message-success-bg: #0c3b27;
+    --message-warning-bg: #3d2c05;
+    --message-error-bg: #4a1a10;
+    --darkened-bg: var(--bt-cream);
+    --selected-bg: var(--bt-cream-2);
+    --selected-row: #3d2c05;
+    --button-bg: #44403c;
+    --button-hover-bg: #57534e;
+  }
+}
+
+html[data-theme="dark"] {
+  --bt-brand-soft: #4a1a10;
+  --bt-leaf-soft: #0c3b27;
+  --bt-sun-soft: #3d2c05;
+  --bt-sun-ink: #f8d25e;
+  --bt-cream: #1f1a16;
+  --bt-cream-2: #2a231d;
+  --bt-line: #3a3129;
+  --bt-card: #1a1613;
+  --bt-shadow: 0 1px 2px rgb(0 0 0 / 40%);
+
+  --primary: var(--bt-leaf);
+  --body-fg: #ede6da;
+  --body-bg: #15120f;
+  --body-quiet-color: #b8ad9c;
+  --body-medium-color: #d6cdbf;
+  --body-loud-color: #fff;
+  --header-bg: #0d0b09;
+  --breadcrumbs-fg: #b8ad9c;
+  --breadcrumbs-link-fg: #ee9a85;
+  --breadcrumbs-bg: var(--bt-cream);
+  --link-fg: #ee9a85;
+  --link-hover-color: #f6c3b4;
+  --link-selected-fg: #73b88f;
+  --hairline-color: #2b241e;
+  --border-color: var(--bt-line);
+  --error-fg: #f28b7a;
+  --message-success-bg: #0c3b27;
+  --message-warning-bg: #3d2c05;
+  --message-error-bg: #4a1a10;
+  --darkened-bg: var(--bt-cream);
+  --selected-bg: var(--bt-cream-2);
+  --selected-row: #3d2c05;
+  --button-bg: #44403c;
+  --button-hover-bg: #57534e;
+}
+
+/* ---------- En-tête ---------- */
+#header {
+  padding: 12px 28px 16px;
+  /* Liseré rouge, jaune, vert : la carrosserie, les phares et le pare-brise du gbaka. */
+  background-image: linear-gradient(90deg, var(--bt-brand) 0 33%, var(--bt-sun) 33% 66%, var(--bt-leaf) 66%);
+  background-size: 100% 4px;
+  background-repeat: no-repeat;
+  background-position: bottom;
+}
+
+#site-name a.bt-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: #fff;
+  text-decoration: none;
+}
+
+.bt-brand img {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--bt-cream);
+}
+
+.bt-brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+
+.bt-brand-name {
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.bt-brand-name b {
+  color: var(--bt-sun);
+}
+
+.bt-brand-sub {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: #c9bfb0;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+#user-tools {
+  font-size: 0.8rem;
+}
+
+#user-tools a {
+  border-bottom: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: rgb(255 255 255 / 35%);
+}
+
+#user-tools a:hover,
+#user-tools a:focus {
+  color: var(--bt-sun);
+  text-decoration-color: currentColor;
+}
+
+/* ---------- Fil d'Ariane ---------- */
+div.breadcrumbs {
+  padding: 12px 28px;
+  border-bottom: 1px solid var(--bt-line);
+  font-weight: 500;
+}
+
+div.breadcrumbs a {
+  color: var(--breadcrumbs-link-fg);
+}
+
+/* ---------- Mise en page ---------- */
+#content {
+  padding: 24px 28px 40px;
+}
+
+#content h1 {
+  font-size: 1.6rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--body-loud-color);
+}
+
+.module {
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--bt-line);
+  background: var(--bt-card);
+  box-shadow: var(--bt-shadow);
+}
+
+.module h2,
+.module caption,
+.inline-group h2 {
+  padding: 10px 14px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.module caption a.section,
+.module h2 a.section {
+  color: #fff;
+}
+
+#changelist .actions,
+#changelist-filter,
+#toolbar {
+  border-radius: 12px;
+}
+
+#changelist-filter {
+  border: 1px solid var(--bt-line);
+  overflow: hidden;
+}
+
+#changelist-filter h2 {
+  font-weight: 700;
+}
+
+#changelist-filter li.selected a {
+  font-weight: 700;
+}
+
+#result_list tbody tr:hover td,
+#result_list tbody tr:hover th {
+  background: var(--bt-cream);
+}
+
+#result_list thead th {
+  font-weight: 700;
+}
+
+/* Boutons */
+.button,
+input[type="submit"],
+input[type="button"],
+.submit-row input,
+a.button,
+.object-tools a {
+  border-radius: 10px;
+  font-weight: 600;
+  transition: background-color 150ms ease-out;
+}
+
+.object-tools a {
+  border-radius: 999px;
+  padding: 6px 14px;
+}
+
+.submit-row {
+  border-radius: 12px;
+  border: 1px solid var(--bt-line);
+}
+
+input[type="text"],
+input[type="password"],
+input[type="email"],
+input[type="url"],
+input[type="number"],
+input[type="search"],
+textarea,
+select,
+.vTextField {
+  border-radius: 8px;
+}
+
+/* Focus toujours visible, au clavier */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid var(--bt-sun);
+  outline-offset: 2px;
+}
+
+ul.messagelist li {
+  border-radius: 10px;
+  margin: 0 0 8px;
+}
+
+/* Barre latérale de navigation */
+#nav-sidebar .current-app .section:link,
+#nav-sidebar .current-app .section:visited {
+  color: var(--bt-brand-dark);
+}
+
+#nav-sidebar .current-model {
+  background: var(--bt-sun-soft);
+}
+
+/* ---------- Connexion ---------- */
+body.login {
+  background: var(--bt-cream);
+}
+
+.login #container {
+  border-radius: 18px;
+  border: 1px solid var(--bt-line);
+  box-shadow: var(--bt-shadow);
+  overflow: hidden;
+}
+
+.login #header {
+  padding: 18px 24px 22px;
+}
+
+.login #content {
+  padding: 24px;
+}
+
+.login .submit-row {
+  padding: 8px 0 0;
+  border: 0;
+  background: none;
+}
+
+.login .submit-row input {
+  width: 100%;
+  padding: 12px;
+  font-size: 1rem;
+  background: var(--bt-brand);
+}
+
+.login .submit-row input:hover {
+  background: var(--bt-brand-dark);
+}
+
+/* ---------- Pastilles de statut (listes) ---------- */
+.bt-badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+.bt-badge--ok {
+  background: var(--bt-leaf-soft);
+  color: var(--bt-leaf-dark);
+}
+
+.bt-badge--wait {
+  background: var(--bt-sun-soft);
+  color: var(--bt-sun-ink);
+}
+
+.bt-badge--ko {
+  background: var(--bt-brand-soft);
+  color: var(--bt-brand-dark);
+}
+
+.bt-badge--off {
+  background: var(--bt-cream-2);
+  color: var(--body-quiet-color);
+}
+
+html[data-theme="dark"] .bt-badge--ok,
+html[data-theme="dark"] .bt-badge--ko {
+  color: var(--body-loud-color);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .bt-badge--ok,
+  :root:not([data-theme="light"]) .bt-badge--ko {
+    color: var(--body-loud-color);
+  }
+}
+
+/* ---------- Tableau de bord ---------- */
+.dashboard #content {
+  width: auto;
+  max-width: 1240px;
+}
+
+#content-related {
+  background: transparent;
+}
+
+.bt-hello {
+  margin: 0 0 20px;
+}
+
+.bt-hello h1 {
+  margin: 0 0 4px;
+}
+
+.bt-hello p {
+  margin: 0;
+  color: var(--body-quiet-color);
+  font-size: 0.95rem;
+}
+
+.bt-section-title {
+  margin: 28px 0 10px;
+  padding: 0;
+  background: none;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--body-quiet-color);
+}
+
+.bt-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 14px;
+}
+
+.bt-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  border: 1px solid var(--bt-line);
+  background: var(--bt-card);
+  box-shadow: var(--bt-shadow);
+  color: var(--body-fg);
+  text-decoration: none;
+  transition: border-color 150ms ease-out, transform 150ms ease-out;
+}
+
+a.bt-card:hover,
+a.bt-card:focus-visible {
+  border-color: var(--body-loud-color);
+  color: var(--body-fg);
+}
+
+a.bt-card:hover {
+  transform: translateY(-1px);
+}
+
+.bt-card-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--body-medium-color);
+}
+
+.bt-card-value {
+  font-size: 2.2rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--body-loud-color);
+  font-variant-numeric: tabular-nums;
+}
+
+.bt-card-hint {
+  font-size: 0.8rem;
+  color: var(--body-quiet-color);
+}
+
+.bt-card-go {
+  margin-top: auto;
+  padding-top: 6px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--link-fg);
+}
+
+/* Bande de couleur à gauche : à traiter (rouge), à vérifier (jaune), prêt (vert) */
+.bt-card--todo,
+.bt-card--warn,
+.bt-card--ready {
+  border-left-width: 6px;
+}
+
+.bt-card--todo {
+  border-left-color: var(--bt-brand);
+}
+
+.bt-card--warn {
+  border-left-color: var(--bt-sun);
+}
+
+.bt-card--ready {
+  border-left-color: var(--bt-leaf);
+}
+
+.bt-card--calm .bt-card-value {
+  color: var(--body-quiet-color);
+}
+
+.bt-version {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 24px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  border: 1px solid var(--bt-line);
+  background: var(--bt-card);
+  box-shadow: var(--bt-shadow);
+}
+
+.bt-version strong {
+  font-size: 1.05rem;
+  color: var(--body-loud-color);
+}
+
+.bt-version .bt-stat {
+  display: flex;
+  flex-direction: column;
+}
+
+.bt-version .bt-stat b {
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: var(--body-loud-color);
+  font-variant-numeric: tabular-nums;
+}
+
+.bt-version .bt-stat span {
+  font-size: 0.8rem;
+  color: var(--body-quiet-color);
+}
+
+.bt-version .bt-spacer {
+  flex: 1;
+}
+
+.bt-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bt-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  border: 1.5px solid var(--bt-line);
+  background: var(--bt-card);
+  color: var(--body-fg);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.bt-links a:hover {
+  border-color: var(--body-loud-color);
+  color: var(--body-loud-color);
+}
+
+.bt-searches {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bt-searches li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--hairline-color);
+  list-style: none;
+}
+
+.bt-searches li:first-child {
+  border-top: 0;
+}
+
+.bt-searches time {
+  flex-shrink: 0;
+  color: var(--body-quiet-color);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.bt-all {
+  margin-top: 32px;
+}
+
+@media (max-width: 767px) {
+  #header {
+    padding: 10px 16px;
+  }
+
+  #content {
+    padding: 16px;
+  }
+
+  .bt-card-value {
+    font-size: 1.8rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bt-card,
+  .button,
+  .object-tools a {
+    transition: none;
+  }
+
+  a.bt-card:hover {
+    transform: none;
+  }
+}

@@ -1,0 +1,110 @@
+{% extends "admin/index.html" %}
+{% load babi_admin %}
+{# Accueil de l'admin : ce qui attend une décision d'abord, puis l'état du réseau, puis tout le contenu. #}
+
+{% block content_title %}{% endblock %}
+
+{% block content %}
+{% babi_tableau as t %}
+<div class="bt-hello">
+  <h1>Bonjour {{ user.get_short_name|default:user.get_username }}</h1>
+  <p>{% now "l j F Y" %} · voici ce qui attend une décision.</p>
+</div>
+
+<h2 class="bt-section-title">À traiter</h2>
+<div class="bt-grid">
+  <a class="bt-card {% if t.signalements %}bt-card--todo{% else %}bt-card--calm{% endif %}"
+     href="{% url 'admin:corrections_correctionreport_changelist' %}?statut__exact=en_attente">
+    <span class="bt-card-label">Signalements en attente</span>
+    <span class="bt-card-value">{{ t.signalements }}</span>
+    <span class="bt-card-hint">
+      {% if t.prioritaires %}{{ t.prioritaires }} confirmé{{ t.prioritaires|pluralize }} par plusieurs usagers{% else %}Corrections d'arrêts et de lignes{% endif %}
+    </span>
+    <span class="bt-card-go">Modérer →</span>
+  </a>
+  <a class="bt-card {% if t.prix_a_verifier %}bt-card--warn{% else %}bt-card--calm{% endif %}"
+     href="{% url 'admin:prix_farereport_changelist' %}?statut__exact=a_verifier">
+    <span class="bt-card-label">Prix à vérifier</span>
+    <span class="bt-card-value">{{ t.prix_a_verifier }}</span>
+    <span class="bt-card-hint">Montants très éloignés de la référence</span>
+    <span class="bt-card-go">Trancher →</span>
+  </a>
+  {% if t.brouillon %}
+  <a class="bt-card bt-card--ready" href="{% url 'admin:transport_datasetversion_change' t.brouillon.pk %}">
+    <span class="bt-card-label">Brouillon à publier</span>
+    <span class="bt-card-value">v{{ t.brouillon.numero }}</span>
+    <span class="bt-card-hint">{{ t.brouillon.libelle|truncatechars:60 }}</span>
+    <span class="bt-card-go">Vérifier puis publier →</span>
+  </a>
+  {% else %}
+  <div class="bt-card bt-card--calm">
+    <span class="bt-card-label">Brouillon à publier</span>
+    <span class="bt-card-value">0</span>
+    <span class="bt-card-hint">Appliquer des signalements en crée un</span>
+  </div>
+  {% endif %}
+</div>
+
+<h2 class="bt-section-title">Le réseau en ligne</h2>
+<div class="bt-version">
+  {% if t.publiee %}
+    <div>
+      <strong>Version {{ t.publiee.numero }}</strong><br>
+      <span class="bt-card-hint">{{ t.publiee.libelle|truncatechars:70 }} · publiée</span>
+    </div>
+    <div class="bt-stat"><b>{{ t.lignes }}</b><span>lignes utilisables</span></div>
+    <div class="bt-stat"><b>{{ t.lignes_a_verifier }}</b><span>lignes à vérifier</span></div>
+    <div class="bt-stat"><b>{{ t.arrets }}</b><span>arrêts</span></div>
+    <span class="bt-spacer"></span>
+    <a href="{% url 'admin:transport_datasetversion_changelist' %}">Toutes les versions →</a>
+  {% else %}
+    <strong>Aucune version publiée</strong>
+    <span class="bt-card-hint">L'app n'a pas de réseau à afficher : publie une version depuis Versions du réseau.</span>
+  {% endif %}
+</div>
+
+<h2 class="bt-section-title">Activité</h2>
+<div class="bt-grid">
+  <a class="bt-card" href="{% url 'admin:transport_searchlog_changelist' %}">
+    <span class="bt-card-label">Recherches, 7 derniers jours</span>
+    <span class="bt-card-value">{{ t.recherches_7j }}</span>
+    <span class="bt-card-hint">{{ t.recherches_total }} au total</span>
+  </a>
+  <a class="bt-card" href="{% url 'admin:prix_farereport_changelist' %}">
+    <span class="bt-card-label">Prix signalés, 30 derniers jours</span>
+    <span class="bt-card-value">{{ t.prix_30j }}</span>
+    <span class="bt-card-hint">{{ t.prix_total }} au total</span>
+  </a>
+  <a class="bt-card" href="{% url 'admin:comptes_contributeur_changelist' %}">
+    <span class="bt-card-label">Contributeurs</span>
+    <span class="bt-card-value">{{ t.contributeurs }}</span>
+    <span class="bt-card-hint">{{ t.contributeurs_30j }} nouveau{{ t.contributeurs_30j|pluralize:"x" }} en 30 jours</span>
+  </a>
+</div>
+
+{% if t.dernieres_recherches %}
+<h2 class="bt-section-title">Dernières recherches</h2>
+<div class="module">
+  <ul class="bt-searches">
+    {% for r in t.dernieres_recherches %}
+    <li><span>{{ r.requete }}</span><time datetime="{{ r.le|date:'c' }}">{{ r.le|date:"j M H:i" }}</time></li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<h2 class="bt-section-title">Raccourcis</h2>
+<div class="bt-links">
+  <a href="{% url 'admin:corrections_correctionreport_changelist' %}">Tous les signalements</a>
+  <a href="{% url 'admin:transport_route_changelist' %}">Lignes</a>
+  <a href="{% url 'admin:transport_stop_changelist' %}">Arrêts</a>
+  <a href="{% url 'admin:transport_correction_changelist' %}">Journal des écarts au GTFS</a>
+  <a href="{% url 'admin:auth_user_changelist' %}">Utilisateurs</a>
+  {% if site_url %}<a href="{{ site_url }}">Ouvrir l'app</a>{% endif %}
+</div>
+
+<div class="bt-all">
+  <h2 class="bt-section-title">Tout le contenu</h2>
+  {{ block.super }}
+</div>
+{% endblock %}

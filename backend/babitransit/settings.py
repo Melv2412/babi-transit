@@ -26,10 +26,13 @@ if ON_VERCEL:
     CSRF_TRUSTED_ORIGINS = _env_list("CSRF_TRUSTED_ORIGINS", ["https://*.vercel.app"])
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = True
+    # Lien « Voir le site » de l'admin.
+    SITE_PUBLIC_URL = os.environ.get("SITE_PUBLIC_URL", "https://babi-transit.vercel.app")
 else:
     SECRET_KEY = os.environ.get("SECRET_KEY", "dev-only-not-secret-ne-pas-utiliser-en-production")
     DEBUG = True
     ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
+    SITE_PUBLIC_URL = "http://localhost:3000"
 
 # GeoDjango a besoin de GDAL et GEOS. En local, Docker les installe (apt). Le runtime Python de Vercel
 # ne les a pas : on prend alors les bibliothèques déjà compilées dans les roues pip de pyogrio (GDAL) et
@@ -71,6 +74,8 @@ MIDDLEWARE = [
 ROOT_URLCONF = "babitransit.urls"
 TEMPLATES = [{
     "BACKEND": "django.template.backends.django.DjangoTemplates", "APP_DIRS": True,
+    # Avant les gabarits des applis : l'habillage de l'admin (templates/admin/) passe devant celui de Django.
+    "DIRS": [BASE_DIR / "templates"],
     "OPTIONS": {"context_processors": [
         "django.template.context_processors.request",
         "django.contrib.auth.context_processors.auth",

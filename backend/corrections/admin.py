@@ -2,6 +2,8 @@ from django.contrib import admin, messages
 from django.db.models import Case, IntegerField, Value, When
 from django.utils import timezone
 
+from transport.badges import badge
+
 from . import moderation
 from .models import CorrectionReport
 from .views import PRIORITE, resume
@@ -18,7 +20,7 @@ class CorrectionReportAdmin(admin.ModelAdmin):
        brouillon, puis « Noter comme reporté à la main ».
     2. Vérifier le brouillon, puis le publier depuis Versions (comparaison avant publication).
     """
-    list_display = ("libelle", "type", "apercu", "nb_confirmations", "statut", "appliquee_dans", "cree_le", "user")
+    list_display = ("libelle", "type", "apercu", "nb_confirmations", "etat", "appliquee_dans", "cree_le", "user")
     list_filter = ("statut", "type")
     search_fields = ("libelle", "ligne_gtfs_id")
     readonly_fields = ("user", "type", "ligne_gtfs_id", "arrets_gtfs_ids", "version_numero", "libelle", "position",
@@ -36,6 +38,11 @@ class CorrectionReportAdmin(admin.ModelAdmin):
     @admin.display(description="Signalement")
     def apercu(self, obj):
         return resume(obj)
+
+    @admin.display(description="Statut", ordering="statut")
+    def etat(self, obj):
+        ton = {S.EN_ATTENTE: "wait", S.VALIDE: "ok", S.REJETE: "ko"}.get(obj.statut, "off")
+        return badge({S.EN_ATTENTE: "En attente", S.FUSIONNE: "Fusionné"}.get(obj.statut, obj.get_statut_display()), ton)
 
     def save_model(self, request, obj, form, change):
         if "statut" in form.changed_data and obj.statut != S.EN_ATTENTE:

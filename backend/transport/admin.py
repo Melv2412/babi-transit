@@ -4,6 +4,7 @@ from django.db import transaction
 from django.template.response import TemplateResponse
 
 from . import models
+from .badges import badge
 from .compare import compare
 
 admin.site.register(models.Agency)
@@ -21,9 +22,18 @@ class BrouillonSeulement:
 
 @admin.register(models.DatasetVersion)
 class DatasetVersionAdmin(admin.ModelAdmin):
-    list_display = ("numero", "libelle", "publiee", "copie_de", "cree_le")
+    list_display = ("numero", "libelle", "etat", "copie_de", "cree_le")
     readonly_fields = ("numero", "sha256_source", "cree_le", "publiee", "rapport", "copie_de")
     actions = ["publier"]
+
+    @admin.display(description="État", ordering="publiee")
+    def etat(self, obj):
+        if obj.publiee:
+            return badge("En ligne", "ok")
+        en_ligne = models.DatasetVersion.objects.filter(publiee=True).values_list("numero", flat=True).first()
+        if en_ligne is None or obj.numero > en_ligne:
+            return badge("Brouillon", "wait")
+        return badge("Archivée", "off")
 
     @admin.action(description="Publier cette version (l'app l'utilise à la place de la précédente)")
     def publier(self, request, queryset):
@@ -66,9 +76,13 @@ class StopAdmin(BrouillonSeulement, admin.GISModelAdmin):
 
 @admin.register(models.Route)
 class RouteAdmin(BrouillonSeulement, admin.ModelAdmin):
-    list_display = ("nom", "agence", "statut", "version")
+    list_display = ("nom", "agence", "etat", "version")
     list_filter = ("version", "statut", "agence__type")
     search_fields = ("nom",)
+
+    @admin.display(description="Statut", ordering="statut")
+    def etat(self, obj):
+        return badge("Utilisable", "ok") if obj.statut == models.Route.Statut.OK else badge("À vérifier", "wait")
 
 
 @admin.register(models.SearchLog)

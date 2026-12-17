@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib import admin
 from django.urls import path
 from django.views.generic import TemplateView
@@ -7,6 +8,11 @@ from corrections import views as corrections
 from prix import views as prix
 from routing import views as routing_views
 from transport import api
+
+admin.site.site_header = "Babi Transit"
+admin.site.site_title = "Admin Babi Transit"
+admin.site.index_title = "Tableau de bord"
+admin.site.site_url = settings.SITE_PUBLIC_URL
 
 urlpatterns = [
     path("admin/", admin.site.urls),

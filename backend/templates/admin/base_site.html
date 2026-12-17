@@ -1,0 +1,27 @@
+{% extends "admin/base.html" %}
+{% load static %}
+{# Habillage Babi Transit de tout l'admin : logo, nom, thème (transport/static/babi/admin.css). #}
+
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title }}{% endblock %}
+
+{% block extrastyle %}{{ block.super }}
+<link rel="icon" href="{% static 'babi/logo.png' %}">
+<link rel="stylesheet" href="{% static 'babi/admin.css' %}">
+{% endblock %}
+
+{% block branding %}
+<div id="site-name">
+  <a href="{% url 'admin:index' %}" class="bt-brand">
+    <img src="{% static 'babi/logo.png' %}" alt="" width="40" height="40">
+    <span class="bt-brand-text">
+      <span class="bt-brand-name">Babi <b>Transit</b></span>
+      <span class="bt-brand-sub">Administration</span>
+    </span>
+  </a>
+</div>
+{% if user.is_anonymous %}
+  {% include "admin/color_theme_toggle.html" %}
+{% endif %}
+{% endblock %}
+
+{% block nav-global %}{% endblock %}
