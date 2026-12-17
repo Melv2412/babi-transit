@@ -65,11 +65,27 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
   }
 
   const input =
-    "w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-base outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-200";
+    "w-full min-h-12 rounded-xl border-[1.5px] border-line bg-white px-3 py-2.5 text-base focus:border-ink";
   const other = `?suite=${encodeURIComponent(suite)}`;
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+      <nav aria-label="Compte" className="grid grid-cols-2 gap-1 rounded-2xl bg-cream-200 p-1">
+        {[
+          { href: `/connexion${other}`, label: "Se connecter", on: !register },
+          { href: `/inscription${other}`, label: "Créer un compte", on: register },
+        ].map((t) => (
+          <Link
+            key={t.label}
+            href={t.href}
+            replace
+            aria-current={t.on ? "page" : undefined}
+            className={`flex min-h-11 items-center justify-center rounded-xl text-sm font-bold transition-colors duration-150 ${t.on ? "bg-white text-ink shadow-sm" : "text-stone-600 hover:text-ink"}`}
+          >
+            {t.label}
+          </Link>
+        ))}
+      </nav>
       {register && (
         <Field label="Pseudo" error={errors.pseudo} hint="Visible des autres. 3 à 30 caractères.">
           <input name="pseudo" required minLength={3} maxLength={30} autoComplete="username" className={input} />
@@ -91,7 +107,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
           <button
             type="button"
             onClick={() => setShowPassword((v) => !v)}
-            className="absolute inset-y-0 right-2 my-auto h-8 rounded-lg px-2 text-sm text-stone-600 hover:bg-stone-100"
+            className="absolute inset-y-0 right-1.5 my-auto h-10 cursor-pointer rounded-lg px-2.5 text-sm font-semibold text-stone-700 hover:bg-cream-200"
           >
             {showPassword ? "Masquer" : "Afficher"}
           </button>
@@ -101,7 +117,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
       {register && (
         <div>
           <label className="flex items-start gap-3 text-sm text-stone-700">
-            <input name="accepte_licence" type="checkbox" required className="mt-0.5 size-5 accent-orange-600" />
+            <input name="accepte_licence" type="checkbox" required className="mt-0.5 size-5 accent-brand-600" />
             <span>
               J&apos;accepte que mes signalements (prix, corrections) soient publiés de façon agrégée, sans mon nom,
               sous licence CC BY-NC 4.0.
@@ -120,28 +136,11 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
       <button
         type="submit"
         disabled={busy}
-        className="rounded-xl bg-orange-600 px-4 py-3 font-semibold text-white hover:bg-orange-700 disabled:opacity-60"
+        className="btn-primary"
       >
         {busy ? "Un instant…" : register ? "Créer mon compte" : "Me connecter"}
       </button>
 
-      <p className="text-center text-sm text-stone-600">
-        {register ? (
-          <>
-            Déjà un compte ?{" "}
-            <Link href={`/connexion${other}`} className="font-medium text-orange-700">
-              Connecte-toi
-            </Link>
-          </>
-        ) : (
-          <>
-            Pas encore de compte ?{" "}
-            <Link href={`/inscription${other}`} className="font-medium text-orange-700">
-              Inscris-toi
-            </Link>
-          </>
-        )}
-      </p>
     </form>
   );
 }
@@ -149,12 +148,12 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
 function Field({ label, error, hint, children }: { label: string; error?: string; hint?: string; children: React.ReactNode }) {
   return (
     <label className="flex flex-col gap-1.5">
-      <span className="text-sm font-medium">{label}</span>
+      <span className="text-sm font-semibold">{label}</span>
       {children}
       {error ? (
         <span className="text-sm text-red-700">{error}</span>
       ) : (
-        hint && <span className="text-xs text-stone-500">{hint}</span>
+        hint && <span className="text-xs text-stone-600">{hint}</span>
       )}
     </label>
   );

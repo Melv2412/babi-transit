@@ -5,10 +5,10 @@ import Link from "next/link";
 export default function Logo({ size = "md" }: { size?: "sm" | "md" }) {
   const big = size === "md";
   return (
-    <Link href="/" aria-label="Babi Transit, accueil" className="inline-flex items-center gap-2 self-start">
-      <Image src="/logo/bus.png" alt="" width={199} height={160} priority={big} className={big ? "h-9 w-auto" : "h-6 w-auto"} />
-      <span className={`font-black uppercase tracking-tight ${big ? "text-xl" : "text-base"}`}>
-        <span className="text-[#a82a14]">Babi</span> <span className="text-[#0f482f]">Transit</span>
+    <Link href="/" aria-label="Babi Transit, accueil" className="inline-flex min-h-11 items-center gap-2 rounded-xl">
+      <Image src="/logo/bus.png" alt="" width={199} height={160} priority className={big ? "h-10 w-auto" : "h-8 w-auto"} />
+      <span className={`font-titre leading-none font-extrabold tracking-wide uppercase ${big ? "text-xl" : "text-lg"}`}>
+        <span className="text-[#a82a14]">Babi</span> <span className="text-leaf-700">Transit</span>
       </span>
     </Link>
   );

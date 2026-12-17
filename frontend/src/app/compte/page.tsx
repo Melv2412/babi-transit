@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Mon compte", robots: { index: false 
 
 export default function Page() {
   return (
-    <AuthPage title="Mon compte" intro="Ton email n'est jamais montré aux autres ; seul ton pseudo l'est.">
+    <AuthPage plain title="Mon compte" intro="Ton email n'est jamais montré aux autres ; seul ton pseudo l'est.">
       <Account />
     </AuthPage>
   );

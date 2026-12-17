@@ -10,10 +10,10 @@ export default function NeedAccount({ action }: { action: string }) {
       <p className="text-sm text-stone-700">
         Il faut un compte pour {action}. C&apos;est rapide, et ça aide les autres passagers.
       </p>
-      <Link href={`/connexion?suite=${suite}`} className="rounded-xl bg-orange-600 px-4 py-3 text-center font-semibold text-white">
+      <Link href={`/connexion?suite=${suite}`} className="btn-primary">
         Me connecter
       </Link>
-      <Link href={`/inscription?suite=${suite}`} className="text-center text-sm font-medium text-orange-700">
+      <Link href={`/inscription?suite=${suite}`} className="link min-h-11 content-center text-center text-sm">
         Créer un compte
       </Link>
     </div>

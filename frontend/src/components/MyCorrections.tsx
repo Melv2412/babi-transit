@@ -25,16 +25,16 @@ export default function MyCorrections() {
   if (list?.length === 0) return null; // rien à montrer : la section des prix suffit
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="text-lg font-semibold">Mes corrections</h2>
+      <h2 className="text-lg font-bold">Mes corrections</h2>
       {error && <p className="text-sm text-red-700">{error}</p>}
-      {list === null && !error && <p className="text-sm text-stone-500">Chargement…</p>}
+      {list === null && !error && <p className="text-sm text-stone-600">Chargement…</p>}
       {list && list.length > 0 && (
-        <ul className="divide-y divide-stone-100 rounded-2xl border border-stone-200 bg-white">
+        <ul className="divide-y divide-line card">
           {list.map((c) => (
             <li key={c.id} className="px-4 py-3">
               <p className="font-medium">{c.resume}</p>
               <p className="truncate text-sm text-stone-600">{c.libelle}</p>
-              <p className="text-xs text-stone-500">
+              <p className="text-xs text-stone-600">
                 {new Date(c.cree_le).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} · {c.corrigee ? "corrigée sur la carte, merci !" : STATUTS[c.statut]}
                 {c.nb_confirmations > 0 ? ` · confirmée par ${c.nb_confirmations}` : ""}
               </p>

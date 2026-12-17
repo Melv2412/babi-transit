@@ -1,5 +1,6 @@
-import Logo from "@/components/Logo";
+import SiteHeader from "@/components/SiteHeader";
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 
 export const metadata: Metadata = {
@@ -14,21 +15,29 @@ const OSM_URL = "https://www.openstreetmap.org/copyright";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="flex flex-col gap-2">
-      <h2 className="text-lg font-semibold">{title}</h2>
+    <section className="card flex flex-col gap-2 p-4 sm:p-5">
+      <h2 className="text-lg font-bold">{title}</h2>
       <div className="flex flex-col gap-2 leading-relaxed text-stone-700">{children}</div>
     </section>
   );
 }
 
-const a = "font-medium text-orange-700 underline underline-offset-2";
+const a = "font-semibold text-brand-700 underline underline-offset-2 hover:text-brand-800";
 
 export default function About() {
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-4 py-4">
-      <Logo size="sm" />
-      <header>
-        <h1 className="text-2xl font-bold">À propos de Babi Transit</h1>
+    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-4 py-4 sm:py-6">
+      <SiteHeader />
+      <header className="flex flex-col items-center gap-2 text-center">
+        <Image
+          src="/logo/babi-transit-logo.png"
+          alt="Logo de Babi Transit : un gbaka rouge et vert"
+          width={2048}
+          height={2048}
+          sizes="128px"
+          className="size-32 rounded-3xl"
+        />
+        <h1 className="text-3xl font-extrabold">À propos de Babi Transit</h1>
         <p className="mt-2 leading-relaxed text-stone-700">
           Babi Transit aide à trouver son chemin en gbaka et en woro-woro à Abidjan et jusqu&apos;à Grand-Bassam : quelle
           ligne prendre, où monter, où descendre, combien de temps attendre et combien payer. Gbaka, woro-woro, taxi

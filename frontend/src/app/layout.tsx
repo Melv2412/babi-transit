@@ -1,10 +1,13 @@
 import type { Metadata, Viewport } from "next";
-import { Geist } from "next/font/google";
+import { Bricolage_Grotesque, Plus_Jakarta_Sans } from "next/font/google";
+import BottomNav from "@/components/BottomNav";
 import NetworkStatus from "@/components/NetworkStatus";
 import ServiceWorker from "@/components/ServiceWorker";
 import "./globals.css";
 
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
+const jakarta = Plus_Jakarta_Sans({ variable: "--font-jakarta", subsets: ["latin"] });
+// Titres : la police de la refonte V2 (maquettes Docs/template_V1/refonte).
+const bricolage = Bricolage_Grotesque({ variable: "--font-bricolage", subsets: ["latin"], weight: ["600", "700", "800"] });
 
 export const metadata: Metadata = {
   title: { default: "Babi Transit : gbaka et woro-woro à Abidjan", template: "%s · Babi Transit" },
@@ -28,16 +31,17 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#ea580c",
+  themeColor: "#b8321c",
   width: "device-width",
   initialScale: 1,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="fr" className={`${geistSans.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col bg-stone-50 text-stone-900">
+    <html lang="fr" className={`${jakarta.variable} ${bricolage.variable} h-full antialiased`}>
+      <body className="flex min-h-full flex-col bg-cream pb-[calc(68px+env(safe-area-inset-bottom))] text-ink">
         {children}
+        <BottomNav />
         <NetworkStatus />
         <ServiceWorker />
       </body>

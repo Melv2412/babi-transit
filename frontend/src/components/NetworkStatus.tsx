@@ -1,5 +1,6 @@
 "use client";
 
+import { CloudUpload, WifiOff, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { flush, onOutboxChange, pending, type Outcome } from "@/lib/outbox";
@@ -77,15 +78,16 @@ export default function NetworkStatus() {
 
   return (
     <div role="status" className="fixed inset-x-0 bottom-0 z-50 p-2">
-      <div className="mx-auto flex max-w-xl items-start gap-3 rounded-xl bg-stone-900 px-4 py-3 text-sm text-white shadow-lg">
+      <div className="mx-auto flex max-w-xl items-start gap-3 rounded-2xl border-2 border-ink bg-leaf-800 px-4 py-3 text-sm text-white shadow-lg">
+        {online ? <CloudUpload aria-hidden className="mt-0.5 size-4 shrink-0 text-sun-400" /> : <WifiOff aria-hidden className="mt-0.5 size-4 shrink-0 text-sun-400" />}
         <div className="min-w-0 flex-1 space-y-1">
           {lines.map((l, i) => (
             <p key={i}>{l}</p>
           ))}
         </div>
         {result && (
-          <button type="button" onClick={() => setResult(null)} aria-label="Fermer" className="shrink-0 text-stone-300 hover:text-white">
-            ×
+          <button type="button" onClick={() => setResult(null)} aria-label="Fermer" className="-m-2 grid size-10 shrink-0 cursor-pointer place-items-center rounded-full text-leaf-100 hover:bg-leaf-700 hover:text-white">
+            <X aria-hidden className="size-4" />
           </button>
         )}
       </div>

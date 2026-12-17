@@ -34,6 +34,20 @@ const VEHICLES: Record<string, string> = {
   autre: "Transport",
 };
 
+/** Couleurs du badge d'un véhicule (refonte V2) : gbaka rouge, woro-woro jaune, taxi orange, marche gris. */
+const TONES: Record<string, string> = {
+  gbaka: "bg-brand-600 text-white",
+  voiture_6_places: "bg-sun-400 text-[#3b2a00]",
+  woro_communal: "bg-sun-300/60 text-[#3b2a00]",
+  woro_bassam: "bg-leaf-100 text-leaf-800",
+  woro_woro_intercommunal: "bg-orange-700 text-white",
+  marche: "bg-stone-200 text-ink",
+};
+
+export function vehicleTone(type: string): string {
+  return TONES[type] ?? "bg-stone-200 text-ink";
+}
+
 export function vehicle(type: string): string {
   return VEHICLES[type] ?? "Transport";
 }

@@ -18,7 +18,7 @@ function segments(it: Itinerary, from: Endpoint, to: Endpoint): Seg[] {
   const out: Seg[] = [];
   for (const s of it.etapes) {
     if (s.type === "vehicule") {
-      out.push({ pts: s.arrets, color: s.vehicule === "gbaka" ? "#ea580c" : "#16a34a", width: 12 });
+      out.push({ pts: s.arrets, color: s.vehicule === "gbaka" ? "#b8321c" : "#1f7a4d", width: 12 });
     } else if (s.type === "marche") {
       out.push({ pts: [s.de ?? from, s.vers ?? to], color: "#0284c7", dash: "4 14", width: 8 });
     } else if (s.type === "course") {
@@ -86,7 +86,7 @@ export async function GET(request: NextRequest) {
     <div style={{ width: W, height: H, display: "flex", background: "#fafaf9", fontFamily: "Geist", color: "#1c1917" }}>
       <div style={{ width: 560, padding: "48px 0 44px 64px", display: "flex", flexDirection: "column" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-          <div style={{ width: 52, height: 52, borderRadius: 14, background: "#ea580c", display: "flex" }} />
+          <div style={{ width: 52, height: 52, borderRadius: 14, background: "#b8321c", display: "flex" }} />
           <div style={{ fontSize: 32, color: "#c2410c" }}>Babi Transit</div>
         </div>
         <div style={{ marginTop: 36, fontSize: 24, color: "#78716c", display: "flex" }}>Itinéraire</div>

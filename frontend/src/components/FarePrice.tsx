@@ -14,7 +14,7 @@ export default function FarePrice({ prix, vehicule = "" }: { prix?: FareEstimate
     const [low, high] = prix.indicatif_fcfa;
     return (
       <span>
-        <strong className="font-semibold text-stone-900">
+        <strong className="font-semibold text-ink">
           {fcfa(low)} à {fcfa(high)} FCFA
         </strong>{" "}
         selon le trajet · prix indicatif, tu l&apos;as payé combien ?
@@ -26,11 +26,13 @@ export default function FarePrice({ prix, vehicule = "" }: { prix?: FareEstimate
   const spread = prix.p25 !== null && prix.p75 !== null && prix.p25 !== prix.p75;
   return (
     <span>
-      <strong className="font-semibold text-stone-900">{fareLabel(prix, vehicule)}</strong>
+      <strong className="font-semibold text-ink">{fareLabel(prix, vehicule)}</strong>
       {spread && ` · souvent payé ${fcfa(prix.p25!)} à ${fcfa(prix.p75!)}`}
       {vehicule === "woro_woro_intercommunal" && " · à négocier"}
-      {" · "}
-      <span className={prix.statut === "confirme" ? "text-green-700" : "text-amber-700"}>
+      {" "}
+      <span
+        className={`ml-0.5 inline-block rounded-md px-1.5 py-px text-xs font-semibold ${prix.statut === "confirme" ? "bg-leaf-100 text-leaf-800" : "bg-sun-100 text-ink"}`}
+      >
         {prix.statut === "confirme" ? "confirmé" : "non confirmé"}
       </span>
     </span>

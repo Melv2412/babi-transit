@@ -1,8 +1,23 @@
 "use client";
 
-import Logo from "@/components/Logo";
 import Link from "next/link";
-import AccountLink from "@/components/AccountLink";
+import SiteHeader from "@/components/SiteHeader";
+import {
+  ArrowRight,
+  Check,
+  ChevronRight,
+  CircleDollarSign,
+  Clock,
+  History,
+  LoaderCircle,
+  LocateFixed,
+  Map as MapIcon,
+  MapPin,
+  MapPinned,
+  Navigation,
+  Star,
+  X,
+} from "lucide-react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -17,10 +32,16 @@ const MapView = dynamic(() => import("./MapView"), { ssr: false });
 
 type Picking = "depart" | "destination" | null;
 
-export default function Home({ initialDestination }: { initialDestination: Endpoint | null }) {
+export default function Home({
+  initialDestination,
+  initialDepart = null,
+}: {
+  initialDestination: Endpoint | null;
+  initialDepart?: Endpoint | null;
+}) {
   const router = useRouter();
   const [geo, askGeo] = useGeolocation();
-  const [depart, setDepart] = useState<Endpoint | null>(null); // null : ma position
+  const [depart, setDepart] = useState<Endpoint | null>(initialDepart); // null : ma position
   const [editDepart, setEditDepart] = useState(false);
   const [destination, setDestination] = useState<Endpoint | null>(initialDestination);
   const [heure, setHeure] = useState(""); // vide : maintenant
@@ -92,21 +113,23 @@ export default function Home({ initialDestination }: { initialDestination: Endpo
 
   if (picking) {
     return (
-      <div className="fixed inset-0 z-30 flex flex-col bg-white">
-        <div className="flex items-center justify-between gap-3 p-4">
-          <p className="font-medium">
+      <div className="fixed inset-0 z-30 flex flex-col bg-cream">
+        <div className="flex items-center justify-between gap-3 border-b-2 border-ink bg-white p-4">
+          <p className="flex items-center gap-2 font-semibold">
+            <MapPinned aria-hidden className="size-5 text-brand-600" />
             {picking === "destination" ? "Touche ta destination sur la carte" : "Touche ton point de départ"}
           </p>
-          <button type="button" onClick={() => setPicking(null)} className="rounded-full px-3 py-1 text-stone-600 hover:bg-stone-100">
+          <button type="button" onClick={() => setPicking(null)} className="btn-secondary min-h-11 border-line px-3 text-sm">
+            <X aria-hidden className="size-4" />
             Annuler
           </button>
         </div>
         <MapView
           className="min-h-0 flex-1"
-          points={picked ? [{ ...picked, color: "#ea580c", big: true }] : from ? [{ ...from, color: "#2563eb", big: true }] : []}
+          points={picked ? [{ ...picked, color: "#b8321c", big: true }] : from ? [{ ...from, color: "#2563eb", big: true }] : []}
           onPick={(lon, lat) => setPicked({ lat, lon, nom: "Point sur la carte" })}
         />
-        <div className="p-4">
+        <div className="border-t-2 border-ink bg-white p-4">
           <button
             type="button"
             disabled={!picked}
@@ -117,8 +140,9 @@ export default function Home({ initialDestination }: { initialDestination: Endpo
               if (picking === "destination") go(picked);
               else chooseDepart(picked);
             }}
-            className="w-full rounded-2xl bg-orange-600 py-3 text-lg font-semibold text-white disabled:bg-stone-300"
+            className="btn-primary w-full text-lg"
           >
+            <Check aria-hidden className="size-5" />
             Valider ce point
           </button>
         </div>
@@ -127,29 +151,36 @@ export default function Home({ initialDestination }: { initialDestination: Endpo
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-6 px-4 py-6">
-      <header className="flex items-center justify-between">
-        <Logo />
-        <nav className="flex items-center gap-4">
-          <Link href="/lignes" className="text-sm text-stone-600 underline-offset-4 hover:underline">
-            Toutes les lignes
-          </Link>
-          <AccountLink />
-        </nav>
-      </header>
+    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-5 px-4 py-4 sm:py-6">
+      <SiteHeader size="md" />
 
-      <section className="flex flex-col gap-3">
-        <h1 className="text-3xl font-bold">Où vas-tu ?</h1>
+      {/* Le « pare-brise » du gbaka : bloc vert, la question en crème, la recherche dedans (refonte V2). */}
+      <section className="sticker relative -mx-4 flex flex-col gap-4 overflow-hidden rounded-b-[28px] bg-leaf-700 px-4 pt-5 pb-6 text-cream sm:mx-0 sm:rounded-3xl sm:p-6">
+        <span aria-hidden className="pointer-events-none absolute -top-8 -right-10 size-44 rounded-full bg-sun-400/15" />
+        <div className="relative">
+          <h1 className="text-[2rem] leading-tight font-extrabold text-white sm:text-4xl">On va où ?</h1>
+          <p className="mt-1 text-[0.95rem] text-leaf-100">
+            Gbaka, woro-woro, taxi ou à pied, à Abidjan et jusqu&apos;à Bassam. Écris un quartier, un lieu connu ou une phrase.
+          </p>
+        </div>
         <PlaceSearch
           label="Destination"
           placeholder="Un lieu, ou « de Yop Sicogi à l'ESATIC »"
           near={from}
+          onDark
           onSelect={(p) => go(p)}
           onPhrase={searchPhrase}
         />
-        {parseState === "attente" && <p className="text-sm text-stone-500">Lecture de ta phrase…</p>}
+        {parseState === "attente" && (
+          <p role="status" className="flex items-center gap-2 text-sm text-leaf-100">
+            <LoaderCircle aria-hidden className="size-4 animate-spin" />
+            Lecture de ta phrase…
+          </p>
+        )}
         {parseState === "erreur" && (
-          <p className="text-sm text-red-700">Impossible de lire ta phrase (connexion ?). Cherche la destination seule.</p>
+          <p role="alert" className="rounded-xl bg-white px-3 py-2 text-sm text-red-800">
+            Impossible de lire ta phrase (connexion ?). Cherche la destination seule.
+          </p>
         )}
         {parsed && (
           <ParsedChoice
@@ -160,33 +191,66 @@ export default function Home({ initialDestination }: { initialDestination: Endpo
             onCancel={() => setParsed(null)}
           />
         )}
+        <button
+          type="button"
+          onClick={() => setPicking("destination")}
+          className="inline-flex min-h-11 cursor-pointer items-center gap-2 self-start rounded-full border-2 border-cream/70 px-4 text-sm font-semibold text-cream transition-colors duration-150 hover:bg-leaf-800"
+        >
+          <MapIcon aria-hidden className="size-4" />
+          Choisir sur la carte
+        </button>
+      </section>
 
+      <section aria-label="Raccourcis" className="flex flex-col gap-3">
         <div className="flex flex-wrap gap-2">
-          <Chip onClick={showNear} active={!!near}>
-            📍 Près de moi
-          </Chip>
+          <button type="button" onClick={showNear} aria-pressed={!!near} className={`chip ${near ? "border-brand-600 bg-brand-50 text-brand-800" : ""}`}>
+            <LocateFixed aria-hidden className="size-4 text-brand-600" />
+            Près de moi
+          </button>
           {saved.frequentes.map((p) => (
-            <Chip key={`f${p.lat}${p.lon}`} onClick={() => go(p)}>
-              ★ {p.nom}
-            </Chip>
-          ))}
-          {saved.recentes.map((p) => (
-            <Chip key={`r${p.lat}${p.lon}`} onClick={() => go(p)}>
-              🕘 {p.nom}
-            </Chip>
+            <button type="button" key={`f${p.lat}${p.lon}`} onClick={() => go(p)} className="chip">
+              <Star aria-hidden className="size-4 fill-sun-400 text-sun-500" />
+              {p.nom}
+            </button>
           ))}
         </div>
 
+        {saved.recentes.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <h2 className="text-lg font-bold">Récents</h2>
+            <ul className="card divide-y divide-line overflow-hidden p-0">
+              {saved.recentes.map((p) => (
+                <li key={`r${p.lat}${p.lon}`}>
+                  <button
+                    type="button"
+                    onClick={() => go(p)}
+                    className="flex min-h-14 w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left transition-colors duration-150 hover:bg-cream"
+                  >
+                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-cream-200 text-stone-600">
+                      <History aria-hidden className="size-5" />
+                    </span>
+                    <span className="min-w-0 flex-1 truncate font-semibold">{p.nom}</span>
+                    <ChevronRight aria-hidden className="size-4 text-stone-400" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         {near && (
-          <div className="rounded-2xl border border-stone-200 bg-white p-3">
-            <p className="mb-2 text-sm text-stone-600">Arrêts desservis près de toi</p>
-            {near.length === 0 && <p className="text-sm text-stone-500">Aucun arrêt connu à moins de 2 km.</p>}
-            <ul className="divide-y divide-stone-100">
+          <div className="card p-4">
+            <p className="mb-1 text-sm font-semibold text-stone-700">Arrêts desservis près de toi</p>
+            {near.length === 0 && <p className="text-sm text-stone-600">Aucun arrêt connu à moins de 2 km.</p>}
+            <ul className="divide-y divide-line">
               {near.map((p) => (
                 <li key={p.slug}>
-                  <Link href={`/arret/${p.slug}`} className="flex justify-between py-2">
-                    <span>{p.nom}</span>
-                    <span className="text-sm text-stone-500">
+                  <Link href={`/arret/${p.slug}`} className="flex min-h-12 items-center justify-between gap-3 py-2 hover:text-brand-700">
+                    <span className="flex items-center gap-2 font-medium">
+                      <MapPin aria-hidden className="size-4 text-leaf-600" />
+                      {p.nom}
+                    </span>
+                    <span className="text-sm whitespace-nowrap text-stone-600">
                       {meters(p.distance_m ?? 0)} · {p.nb_lignes} ligne{(p.nb_lignes ?? 0) > 1 ? "s" : ""}
                     </span>
                   </Link>
@@ -195,32 +259,29 @@ export default function Home({ initialDestination }: { initialDestination: Endpo
             </ul>
           </div>
         )}
-
-        <button
-          type="button"
-          onClick={() => setPicking("destination")}
-          className="self-start rounded-full border border-stone-300 px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50"
-        >
-          🗺️ Choisir sur la carte
-        </button>
       </section>
 
-      <section className="flex flex-col gap-3 rounded-2xl bg-stone-100 p-4">
+      <section aria-label="Départ et heure" className="card flex flex-col gap-4 p-4">
         <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="text-sm text-stone-600">Départ</p>
-            <p className="font-medium">
-              {depart
-                ? depart.nom
-                : geo.status === "ok"
-                  ? `Ma position (à ${meters(geo.precision_m)} près)`
-                  : geo.status === "attente"
-                    ? "Recherche de ta position…"
-                    : "Position indisponible : indique ton départ"}
-            </p>
+          <div className="flex items-start gap-3">
+            <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-full bg-leaf-50 text-leaf-700">
+              <Navigation aria-hidden className="size-4" />
+            </span>
+            <div>
+              <p className="text-sm text-stone-600">Départ</p>
+              <p className="font-semibold">
+                {depart
+                  ? depart.nom
+                  : geo.status === "ok"
+                    ? `Ma position (à ${meters(geo.precision_m)} près)`
+                    : geo.status === "attente"
+                      ? "Recherche de ta position…"
+                      : "Position indisponible : indique ton départ"}
+              </p>
+            </div>
           </div>
           {!editDepart && (
-            <button type="button" onClick={() => setEditDepart(true)} className="text-sm font-medium text-orange-700">
+            <button type="button" onClick={() => setEditDepart(true)} className="link min-h-11 px-1 text-sm">
               Changer
             </button>
           )}
@@ -228,12 +289,12 @@ export default function Home({ initialDestination }: { initialDestination: Endpo
         {(editDepart || geo.status === "refusee" || geo.status === "indisponible") && !depart && (
           <div className="flex flex-col gap-2">
             <PlaceSearch label="D'où pars-tu ?" placeholder="Arrêt de départ" autoFocus={editDepart} onSelect={chooseDepart} />
-            <div className="flex gap-3 text-sm">
-              <button type="button" onClick={() => setPicking("depart")} className="font-medium text-orange-700">
+            <div className="flex gap-4 text-sm">
+              <button type="button" onClick={() => setPicking("depart")} className="link min-h-11">
                 Choisir sur la carte
               </button>
               {geo.status !== "ok" && (
-                <button type="button" onClick={askGeo} className="font-medium text-orange-700">
+                <button type="button" onClick={askGeo} className="link min-h-11">
                   Réessayer le GPS
                 </button>
               )}
@@ -241,63 +302,70 @@ export default function Home({ initialDestination }: { initialDestination: Endpo
           </div>
         )}
         {depart && (
-          <button type="button" onClick={() => setDepart(null)} className="self-start text-sm font-medium text-orange-700">
+          <button type="button" onClick={() => setDepart(null)} className="link min-h-11 self-start text-sm">
             Revenir à ma position
           </button>
         )}
-        <label className="flex items-center justify-between gap-3">
-          <span className="text-sm text-stone-600">Heure de départ</span>
+        <label className="flex items-center justify-between gap-3 border-t border-line pt-4">
+          <span className="flex items-center gap-3">
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-sun-100 text-ink">
+              <Clock aria-hidden className="size-4" />
+            </span>
+            <span className="text-sm text-stone-600">Heure de départ</span>
+          </span>
           <span className="flex items-center gap-2">
             <input
               type="time"
               value={heure}
               onChange={(e) => setHeure(e.target.value)}
-              className="rounded-xl border border-stone-300 bg-white px-3 py-1.5"
+              className="min-h-11 rounded-xl border-2 border-line bg-white px-3 font-medium focus:border-ink"
             />
             {heure ? (
-              <button type="button" onClick={() => setHeure("")} className="text-sm text-orange-700">
+              <button type="button" onClick={() => setHeure("")} className="link min-h-11 text-sm">
                 Maintenant
               </button>
             ) : (
-              <span className="text-sm text-stone-500">maintenant</span>
+              <span className="text-sm text-stone-600">maintenant</span>
             )}
           </span>
         </label>
         {destination && from && (
-          <button
-            type="button"
-            onClick={() => go(destination)}
-            className="rounded-2xl bg-orange-600 py-3 text-lg font-semibold text-white"
-          >
+          <button type="button" onClick={() => go(destination)} className="btn-primary text-lg">
             Itinéraires vers {destination.nom}
+            <ArrowRight aria-hidden className="size-5" />
           </button>
         )}
       </section>
 
-      <p className="mt-auto text-xs leading-relaxed text-stone-500">
-        Informations indicatives : temps et attentes estimés, à vérifier sur place. Données : GTFS Abidjan 2023
-        (CC BY-NC 4.0), contributeurs OpenStreetMap.{" "}
-        <Link href="/vehicules" className="underline underline-offset-2">
-          Les véhicules
-        </Link>{" "}
-        ·{" "}
-        <Link href="/a-propos" className="underline underline-offset-2">
-          À propos
-        </Link>
+      <p className="flex items-start gap-2.5 rounded-xl bg-sun-100 px-3.5 py-3 text-sm text-[#5a3d00]">
+        <CircleDollarSign aria-hidden className="mt-0.5 size-5 shrink-0" />
+        <span>
+          Les prix viennent des voyageurs. Tu as payé un trajet ? Ouvre la ligne et{" "}
+          <Link href="/lignes" className="font-semibold underline underline-offset-2">
+            dis-nous combien
+          </Link>
+          .
+        </span>
       </p>
-    </main>
-  );
-}
 
-function Chip({ children, onClick, active }: { children: React.ReactNode; onClick: () => void; active?: boolean }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`rounded-full border px-3 py-1.5 text-sm ${active ? "border-orange-500 bg-orange-50 text-orange-800" : "border-stone-300 bg-white text-stone-700"}`}
-    >
-      {children}
-    </button>
+      <footer className="mt-auto flex flex-col gap-2 border-t border-line pt-4 text-xs leading-relaxed text-stone-600">
+        <nav aria-label="Pages d'information" className="flex flex-wrap gap-x-4 text-sm font-medium text-stone-700">
+          <Link href="/vehicules" className="min-h-11 content-center hover:text-brand-700 hover:underline">
+            Les véhicules
+          </Link>
+          <Link href="/lignes" className="min-h-11 content-center hover:text-brand-700 hover:underline">
+            Toutes les lignes
+          </Link>
+          <Link href="/a-propos" className="min-h-11 content-center hover:text-brand-700 hover:underline">
+            À propos
+          </Link>
+        </nav>
+        <p>
+          Informations indicatives : temps et attentes estimés, à vérifier sur place. Données : GTFS Abidjan 2023 (CC BY-NC 4.0),
+          contributeurs OpenStreetMap.
+        </p>
+      </footer>
+    </main>
   );
 }
 
@@ -321,10 +389,10 @@ function ParsedChoice({
 
   if (!d?.lieux.length) {
     return (
-      <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+      <div role="alert" className="rounded-2xl border-2 border-ink bg-sun-100 p-3 text-sm text-ink">
         {d ? <>Aucun lieu connu pour « {d.texte} ».</> : <>Je n&apos;ai pas trouvé de destination dans « {parsed.requete} ».</>}{" "}
         Essaie un nom d&apos;arrêt, de quartier ou de lieu connu.
-        <button type="button" onClick={onCancel} className="ml-2 underline">
+        <button type="button" onClick={onCancel} className="ml-2 cursor-pointer font-semibold underline">
           Fermer
         </button>
       </div>
@@ -333,14 +401,14 @@ function ParsedChoice({
 
   const ready = dest && start !== undefined;
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-stone-200 bg-white p-3">
+    <div className="flex flex-col gap-3 rounded-2xl border-2 border-ink bg-white p-4 text-ink">
       {s && (
         <Candidates
           title={`Départ : « ${s.texte} »`}
           side={s}
           value={start}
           onPick={setStart}
-          extra={canUsePosition ? { label: "📍 Ma position", picked: start === null, onPick: () => setStart(null) } : undefined}
+          extra={canUsePosition ? { label: "Ma position", picked: start === null, onPick: () => setStart(null) } : undefined}
         />
       )}
       <Candidates title={`Destination : « ${d.texte} »`} side={d} value={dest} onPick={setDest} />
@@ -349,11 +417,11 @@ function ParsedChoice({
           type="button"
           disabled={!ready}
           onClick={() => dest && start !== undefined && onDone(dest, start)}
-          className="flex-1 rounded-xl bg-orange-600 py-2 font-semibold text-white disabled:opacity-40"
+          className="btn-primary flex-1"
         >
           Voir les itinéraires
         </button>
-        <button type="button" onClick={onCancel} className="rounded-xl border border-stone-300 px-3 py-2 text-stone-700">
+        <button type="button" onClick={onCancel} className="btn-secondary">
           Annuler
         </button>
       </div>
@@ -375,15 +443,16 @@ function Candidates({
   extra?: { label: string; picked: boolean; onPick: () => void };
 }) {
   const item = (picked: boolean) =>
-    `w-full rounded-lg px-2 py-1.5 text-left ${picked ? "bg-orange-100" : "hover:bg-stone-50"}`;
+    `flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-left ${picked ? "bg-brand-50 ring-2 ring-brand-600" : "hover:bg-cream"}`;
   return (
     <div>
-      <p className="mb-1 text-sm font-medium text-stone-700">{title}</p>
-      {side.lieux.length === 0 && <p className="text-sm text-stone-500">Aucun lieu connu sous ce nom.</p>}
+      <p className="mb-1 text-sm font-semibold text-stone-700">{title}</p>
+      {side.lieux.length === 0 && <p className="text-sm text-stone-600">Aucun lieu connu sous ce nom.</p>}
       <ul className="flex flex-col">
         {extra && (
           <li>
             <button type="button" onClick={extra.onPick} className={item(extra.picked)}>
+              <LocateFixed aria-hidden className="size-4 text-brand-600" />
               {extra.label}
             </button>
           </li>
@@ -391,8 +460,11 @@ function Candidates({
         {side.lieux.map((p) => (
           <li key={`${p.type}-${p.slug ?? p.id}`}>
             <button type="button" onClick={() => onPick(p)} className={item(value === p)}>
-              <span className="block">{p.nom}</span>
-              <span className="block text-xs text-stone-500">{placeDetails(p)}</span>
+              <MapPin aria-hidden className="size-4 shrink-0 text-leaf-600" />
+              <span>
+                <span className="block font-medium">{p.nom}</span>
+                <span className="block text-xs text-stone-600">{placeDetails(p)}</span>
+              </span>
             </button>
           </li>
         ))}

@@ -1,11 +1,186 @@
 @import "tailwindcss";
 
+/*
+ * Couleurs tirées du logo (le gbaka) : carrosserie rouge, pare-brise vert,
+ * phares jaunes, fond crème et contours noirs épais.
+ * Contrastes : blanc sur brand-600 ≈ 6:1, brand-700 sur crème ≈ 7:1,
+ * leaf-700 sur blanc ≈ 10:1. Le jaune (sun) ne sert jamais de couleur de texte sur fond clair.
+ */
+@theme {
+  --color-brand-50: #fdf3f0;
+  --color-brand-100: #fbe3dc;
+  --color-brand-200: #f6c3b4;
+  --color-brand-300: #ee9a85;
+  --color-brand-400: #e0684e;
+  --color-brand-500: #cf4428;
+  --color-brand-600: #b8321c;
+  --color-brand-700: #962713;
+  --color-brand-800: #7a2113;
+  --color-brand-900: #5f1c12;
+
+  --color-leaf-50: #eef7f1;
+  --color-leaf-100: #d5ebde;
+  --color-leaf-200: #a9d5ba;
+  --color-leaf-300: #73b88f;
+  --color-leaf-400: #3f9465;
+  --color-leaf-500: #22764a;
+  --color-leaf-600: #165f3b;
+  --color-leaf-700: #0f4a30;
+  --color-leaf-800: #0c3b27;
+  --color-leaf-900: #0a2e1f;
+
+  --color-sun-100: #fdf0c8;
+  --color-sun-300: #f8d25e;
+  --color-sun-400: #f4b71f;
+  --color-sun-500: #d99a0b;
+
+  --color-cream: #faf6ee;
+  --color-cream-200: #f3ecdd;
+  --color-line: #e5dccb;
+  --color-ink: #1c1917;
+}
+
 @theme inline {
-  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --font-sans: var(--font-jakarta), system-ui, sans-serif;
+  --font-titre: var(--font-bricolage), var(--font-jakarta), system-ui, sans-serif;
 }
 
 body {
   font-family: var(--font-sans);
+}
+
+/* Titres en Bricolage Grotesque (refonte V2). */
+h1,
+h2,
+h3,
+.font-titre {
+  font-family: var(--font-titre);
+  letter-spacing: -0.01em;
+}
+
+/* Focus visible partout, vert foncé du pare-brise (contraste fort sur crème et sur blanc). */
+:focus-visible {
+  outline: 3px solid var(--color-leaf-700);
+  outline-offset: 2px;
+}
+
+/* Carte : fond blanc, filet chaud. */
+@utility card {
+  background-color: white;
+  border: 1px solid transparent;
+  border-radius: 1.125rem;
+  box-shadow:
+    0 1px 2px rgb(28 25 23 / 6%),
+    0 4px 16px rgb(28 25 23 / 6%);
+}
+
+/* Bloc mis en avant (le « pare-brise » vert de l'accueil) : ombre douce. */
+@utility sticker {
+  box-shadow: 0 8px 24px rgb(28 25 23 / 14%);
+}
+
+/* Bouton principal : rouge du gbaka, texte blanc, contour noir. */
+@utility btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 48px;
+  padding: 0.625rem 1.25rem;
+  border-radius: 0.875rem;
+  border: 0;
+  background-color: var(--color-brand-600);
+  color: white;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    transform 150ms ease-out,
+    box-shadow 150ms ease-out,
+    background-color 150ms ease-out;
+  &:hover {
+    background-color: var(--color-brand-700);
+  }
+  &:active {
+    transform: scale(0.98);
+  }
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    transform: none;
+  }
+}
+
+/* Bouton secondaire : blanc, filet foncé. */
+@utility btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border-radius: 0.875rem;
+  border: 1.5px solid var(--color-line);
+  background-color: white;
+  color: var(--color-ink);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease-out;
+  &:hover {
+    background-color: var(--color-cream-200);
+  }
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+/* Pastille cliquable (raccourcis, filtres). */
+@utility chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 40px;
+  padding: 0.375rem 0.875rem;
+  border-radius: 9999px;
+  border: 1.5px solid var(--color-line);
+  background-color: white;
+  color: var(--color-ink);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease-out,
+    border-color 150ms ease-out;
+  &:hover {
+    border-color: var(--color-ink);
+  }
+  &[aria-pressed="true"] {
+    border-color: var(--color-leaf-700);
+    background-color: var(--color-leaf-50);
+    color: var(--color-leaf-700);
+  }
+}
+
+/* Lien d'action en texte (rouge foncé, souligné au survol). */
+@utility link {
+  color: var(--color-brand-700);
+  font-weight: 600;
+  text-underline-offset: 4px;
+  cursor: pointer;
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 .maplibregl-ctrl-attrib {

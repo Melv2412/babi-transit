@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { X } from "lucide-react";
 import NeedAccount from "./NeedAccount";
 import { deleteFare, sendFare, type Errors, type Sent } from "@/lib/fares";
 import { fcfa } from "@/lib/format";
@@ -34,14 +35,14 @@ export default function FareReport({ target, label = "Signaler le prix", onSent 
           setOpen(true);
           dialog.current?.showModal();
         }}
-        className="rounded-full border border-orange-300 bg-orange-50 px-3 py-1 text-sm font-medium text-orange-800 hover:bg-orange-100"
+        className="chip border-brand-300 bg-brand-50 font-semibold text-brand-800 hover:border-brand-700"
       >
         {label}
       </button>
       <dialog
         ref={dialog}
         onClose={() => setOpen(false)}
-        className="m-auto w-[min(28rem,calc(100%-2rem))] rounded-2xl p-0 backdrop:bg-black/40"
+        className="m-auto w-[min(28rem,calc(100%-2rem))] rounded-3xl border-2 border-ink p-0 backdrop:bg-ink/50"
       >
         {open && <Sheet target={target} close={() => dialog.current?.close()} onSent={onSent} />}
       </dialog>
@@ -93,18 +94,18 @@ function Sheet({ target, close, onSent }: { target: FareTarget; close: () => voi
   }
 
   const header = (
-    <div className="flex items-start justify-between gap-3 border-b border-stone-100 px-4 py-3">
+    <div className="flex items-start justify-between gap-3 border-b border-line bg-cream px-4 py-3">
       <div>
         <h2 className="font-semibold">Tu l&apos;as payé combien ?</h2>
         <p className="text-sm text-stone-600">{target.libelle}</p>
       </div>
-      <button type="button" onClick={close} aria-label="Fermer" className="rounded-lg px-2 text-xl text-stone-500 hover:bg-stone-100">
-        ×
+      <button type="button" onClick={close} aria-label="Fermer" className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-stone-700 hover:bg-cream-200">
+        <X aria-hidden className="size-5" />
       </button>
     </div>
   );
 
-  if (user === undefined) return <>{header}<p className="p-4 text-sm text-stone-500">Chargement…</p></>;
+  if (user === undefined) return <>{header}<p className="p-4 text-sm text-stone-600">Chargement…</p></>;
 
   if (!user) {
     return (
@@ -123,7 +124,7 @@ function Sheet({ target, close, onSent }: { target: FareTarget; close: () => voi
           <p className="rounded-xl bg-sky-50 px-3 py-2 text-sm text-sky-900">
             Pas de réseau : ton signalement est gardé sur ce téléphone et sera envoyé tout seul au retour du réseau.
           </p>
-          <button type="button" onClick={close} className="rounded-xl bg-orange-600 px-4 py-3 font-semibold text-white">
+          <button type="button" onClick={close} className="btn-primary">
             Fermer
           </button>
         </div>
@@ -136,7 +137,7 @@ function Sheet({ target, close, onSent }: { target: FareTarget; close: () => voi
       <>
         {header}
         <div className="flex flex-col gap-3 p-4">
-          <p className={`rounded-xl px-3 py-2 text-sm ${cancelled ? "bg-stone-100 text-stone-700" : sent.statut === "valide" ? "bg-green-50 text-green-800" : "bg-amber-50 text-amber-900"}`}>
+          <p className={`rounded-xl px-3 py-2 text-sm ${cancelled ? "bg-cream-200 text-stone-700" : sent.statut === "valide" ? "bg-leaf-50 text-leaf-800" : "bg-sun-100 text-ink"}`}>
             {cancelled ? "Signalement annulé." : `${sent.message} (${fcfa(sent.montant_fcfa)} FCFA)`}
           </p>
           {errors.detail && <p className="text-sm text-red-700">{errors.detail}</p>}
@@ -145,7 +146,7 @@ function Sheet({ target, close, onSent }: { target: FareTarget; close: () => voi
               Annuler ce signalement (possible jusqu&apos;à {until})
             </button>
           )}
-          <button type="button" onClick={close} className="rounded-xl bg-orange-600 px-4 py-3 font-semibold text-white">
+          <button type="button" onClick={close} className="btn-primary">
             Fermer
           </button>
         </div>
@@ -169,7 +170,7 @@ function Sheet({ target, close, onSent }: { target: FareTarget; close: () => voi
                   setAmount(q);
                   setOther("");
                 }}
-                className={`rounded-xl border py-2.5 text-base font-medium ${amount === q ? "border-orange-600 bg-orange-600 text-white" : "border-stone-300 bg-white hover:bg-orange-50"}`}
+                className={`min-h-12 cursor-pointer rounded-xl border-2 text-base font-semibold transition-colors duration-150 ${amount === q ? "border-ink bg-brand-600 text-white" : "border-line bg-white hover:border-ink"}`}
               >
                 {fcfa(q)}
               </button>
@@ -187,7 +188,7 @@ function Sheet({ target, close, onSent }: { target: FareTarget; close: () => voi
                 setOther(e.target.value);
                 setAmount(null);
               }}
-              className={`rounded-xl border px-2 py-2.5 text-center text-base outline-none focus:ring-2 focus:ring-orange-200 ${other ? "border-orange-600" : "border-stone-300"}`}
+              className={`min-h-12 rounded-xl border-2 px-2 text-center text-base focus:border-ink ${other ? "border-brand-600" : "border-line"}`}
             />
           </div>
           {errors.montant_fcfa && <p className="mt-1 text-sm text-red-700">{errors.montant_fcfa}</p>}
@@ -198,7 +199,7 @@ function Sheet({ target, close, onSent }: { target: FareTarget; close: () => voi
           <select
             value={when}
             onChange={(e) => setWhen(Number(e.target.value))}
-            className="rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-base"
+            className="min-h-12 rounded-xl border-2 border-line bg-white px-3 py-2.5 text-base focus:border-ink"
           >
             {WHEN.map((w, i) => (
               <option key={w.minutes} value={i}>
@@ -219,11 +220,11 @@ function Sheet({ target, close, onSent }: { target: FareTarget; close: () => voi
           type="button"
           onClick={submit}
           disabled={!value || busy}
-          className="rounded-xl bg-orange-600 px-4 py-3 font-semibold text-white hover:bg-orange-700 disabled:opacity-50"
+          className="btn-primary"
         >
           {busy ? "Envoi…" : value ? `Envoyer ${fcfa(value)} FCFA` : "Choisis un montant"}
         </button>
-        <p className="text-xs text-stone-500">
+        <p className="text-xs text-stone-600">
           Publié sans ton nom, combiné aux autres signalements (CC BY-NC 4.0). Tu peux l&apos;annuler pendant 1 h.
         </p>
       </div>

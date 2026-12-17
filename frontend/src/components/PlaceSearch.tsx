@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
+import { MapPin, Search, Route } from "lucide-react";
 import { logChoice, looksLikePhrase, placeDetails, toEndpoint } from "@/lib/search";
 import type { Endpoint, Place } from "@/lib/types";
 
@@ -9,13 +10,15 @@ interface Props {
   placeholder: string;
   near?: Endpoint | null;
   autoFocus?: boolean;
+  /** Fond foncé (bloc vert de l'accueil) : étiquette en crème. */
+  onDark?: boolean;
   onSelect: (p: Endpoint) => void;
   /** Saisie en forme de phrase (« de Yop Sicogi à l'ESATIC ») : propose de chercher le trajet entier. */
   onPhrase?: (text: string) => void;
 }
 
 /** Champ texte avec suggestions de lieux (F2) : arrêts du réseau et points d'intérêt (écoles, marchés, quartiers…). */
-export default function PlaceSearch({ label, placeholder, near, autoFocus, onSelect, onPhrase }: Props) {
+export default function PlaceSearch({ label, placeholder, near, autoFocus, onDark, onSelect, onPhrase }: Props) {
   const id = useId();
   const [text, setText] = useState("");
   const [results, setResults] = useState<Place[] | null>(null);
@@ -67,9 +70,11 @@ export default function PlaceSearch({ label, placeholder, near, autoFocus, onSel
 
   return (
     <div className="relative">
-      <label htmlFor={id} className="mb-1 block text-sm font-medium text-stone-600">
+      <label htmlFor={id} className={`mb-1.5 block text-sm font-semibold ${onDark ? "text-cream" : "text-stone-700"}`}>
         {label}
       </label>
+      <div className="relative">
+      <Search aria-hidden className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-stone-600" />
       <input
         id={id}
         type="search"
@@ -89,25 +94,29 @@ export default function PlaceSearch({ label, placeholder, near, autoFocus, onSel
           else return;
           e.preventDefault();
         }}
-        className="w-full rounded-2xl border border-stone-300 bg-white px-4 py-3 text-lg shadow-sm outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-200"
+        className={`sticker min-h-[52px] w-full rounded-2xl bg-white py-3 pr-4 pl-12 text-base text-ink placeholder:text-stone-500 sm:text-lg ${onDark ? "focus-visible:outline-sun-400" : ""}`}
       />
+      </div>
       {(shown || phrase) && (
-        <ul id={`${id}-list`} role="listbox" className="absolute z-20 mt-1 w-full overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-lg">
+        <ul id={`${id}-list`} role="listbox" className="absolute z-20 mt-2 w-full overflow-hidden rounded-2xl border-2 border-ink bg-white text-ink shadow-xl">
           {phrase && (
             <li role="option" aria-selected={active === 0}>
               <button
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => pick(0)}
-                className={`block w-full px-4 py-3 text-left ${active === 0 ? "bg-orange-50" : ""}`}
+                className={`flex w-full cursor-pointer items-start gap-3 px-4 py-3 text-left ${active === 0 ? "bg-brand-50" : "hover:bg-cream"}`}
               >
-                <span className="font-medium">🔎 Chercher le trajet « {phrase} »</span>
-                <span className="block text-xs text-stone-500">Départ et destination lus dans ta phrase</span>
+                <Route aria-hidden className="mt-0.5 size-5 shrink-0 text-brand-600" />
+                <span>
+                  <span className="font-semibold">Chercher le trajet « {phrase} »</span>
+                  <span className="block text-xs text-stone-600">Départ et destination lus dans ta phrase</span>
+                </span>
               </button>
             </li>
           )}
           {shown?.length === 0 && !phrase && (
-            <li className="px-4 py-3 text-sm text-stone-500">
+            <li className="px-4 py-3 text-sm text-stone-600">
               Aucun lieu connu sous ce nom. Essaie un autre nom, ou choisis le point sur la carte.
             </li>
           )}
@@ -119,10 +128,13 @@ export default function PlaceSearch({ label, placeholder, near, autoFocus, onSel
                   type="button"
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => pick(n)}
-                  className={`block w-full px-4 py-3 text-left ${n === active ? "bg-orange-50" : ""}`}
+                  className={`flex w-full cursor-pointer items-start gap-3 border-t border-line px-4 py-3 text-left first:border-t-0 ${n === active ? "bg-brand-50" : "hover:bg-cream"}`}
                 >
-                  <span className="font-medium">{p.nom}</span>
-                  <span className="block text-xs text-stone-500">{placeDetails(p)}</span>
+                  <MapPin aria-hidden className="mt-0.5 size-5 shrink-0 text-leaf-600" />
+                  <span>
+                    <span className="font-medium">{p.nom}</span>
+                    <span className="block text-xs text-stone-600">{placeDetails(p)}</span>
+                  </span>
                 </button>
               </li>
             );

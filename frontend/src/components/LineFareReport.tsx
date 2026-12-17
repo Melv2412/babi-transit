@@ -19,7 +19,7 @@ export default function LineFareReport({ ligne, nom, type, sens, prix }: {
 
   if (type === "voiture_6_places") {
     return (
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-white p-4">
+      <section className="flex flex-wrap items-center justify-between gap-3 card p-4">
         <div>
           <p className="text-sm text-stone-700">
             Prix de la ligne, quel que soit l&apos;arrêt : <FarePrice prix={prix?.ligne ?? undefined} vehicule={type} />
@@ -37,12 +37,12 @@ export default function LineFareReport({ ligne, nom, type, sens, prix }: {
   const a = arrets[from];
   const b = arrets[end];
   const known = prix?.troncons.find((t) => t.depuis.id === a.id && t.vers.id === b.id);
-  const select = "w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-base";
+  const select = "w-full min-h-12 rounded-xl border-2 border-line bg-white px-3 py-2.5 text-base focus:border-ink";
 
   return (
-    <section className="rounded-2xl border border-stone-200 bg-white p-4">
-      <h2 className="text-lg font-semibold">Tu as pris cette ligne ?</h2>
-      <p className="text-sm text-stone-600">Choisis où tu es monté et descendu, puis dis combien tu as payé.</p>
+    <section className="card p-4">
+      <h2 className="text-lg font-bold">Tu as payé combien ?</h2>
+      <p className="text-sm text-stone-600">Choisis où tu es monté et descendu, puis ton prix. Il aide les autres ; ton nom n&apos;est jamais affiché.</p>
       <div className="mt-3 grid gap-3 sm:grid-cols-3">
         {sens.length > 1 && (
           <label className="flex flex-col gap-1 text-sm font-medium">
@@ -107,5 +107,5 @@ export default function LineFareReport({ ligne, nom, type, sens, prix }: {
 
 export function LastReport({ at }: { at: string }) {
   const day = new Date(at).toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
-  return <p className="text-xs text-stone-500">Dernier signalement le {day}</p>;
+  return <p className="text-xs text-stone-600">Dernier signalement le {day}</p>;
 }
