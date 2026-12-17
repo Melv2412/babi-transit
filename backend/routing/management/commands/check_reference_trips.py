@@ -2,8 +2,8 @@
 
     python manage.py check_reference_trips [--jeu N] [--strict]
 
-Vérifications communes à tous les trajets : aucun woro-woro communal (CA17), aucune montée de moins de 3 min suivie
-d'un autre véhicule (CA16), au moins un itinéraire trouvé.
+Vérifications communes à tous les trajets : au moins un itinéraire trouvé, aucune montée de moins de 3 min suivie
+d'un autre véhicule (CA16). Le woro-woro communal est permis : il suit des lignes (CA17, décision de déc. 2026).
 """
 import json
 from pathlib import Path
@@ -57,8 +57,6 @@ def check(itinerary, expected):
         if not courses or not in_range(courses[0]["duree_s"] / 60, expected["course_min"]):
             got = f"{courses[0]['duree_s'] / 60:.0f} min" if courses else "aucune"
             gaps.append(f"course {got}, attendu {expected['course_min']}")
-    if "woro_communal" in vehicles:
-        gaps.append("woro-woro communal utilisé (CA17)")
     if engine.has_hop(steps):
         gaps.append("montée de moins de 3 min suivie d'un autre véhicule (CA16)")
     return gaps
@@ -76,7 +74,7 @@ class Command(BaseCommand):
         if options["jeu"]:
             version = DatasetVersion.objects.filter(numero=options["jeu"]).first()
             if version is None:
-                raise CommandError(f"version {options['version']} inconnue")
+                raise CommandError(f"version {options['jeu']} inconnue")
         version, net = loader.network(version)
         if net is None:
             raise CommandError("aucune version importée")

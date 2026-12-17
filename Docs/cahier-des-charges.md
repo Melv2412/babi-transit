@@ -538,7 +538,7 @@ Estimations **(Hypothèse)**.
 | CA14 | Même trajet à 05:10 puis à 17:00 | L'attente affichée change selon la tranche horaire (ex. 5–10 min puis 10–30 min), avec la mention « estimé » |
 | CA15 | Départ à 17:00 de Treichville vers Grand-Bassam, puis l'inverse | Les attentes affichées diffèrent selon le sens (A → B n'est pas déduit de B → A) |
 | CA16 | Destination à plus de 800 m de tout arrêt (ex. l'ESATIC) | Gbaka puis course en woro-woro intercommunal, prix « à négocier », sans montée absurde dans un véhicule de moins de 3 min |
-| CA17 | Lignes de woro-woro communal du GTFS | Aucune n'est utilisée dans un itinéraire ; elles apparaissent « à vérifier » |
+| CA17 | Lignes de woro-woro communal du GTFS | Elles servent au calcul d'itinéraire comme lignes communales, prix indicatif 100 à 300 FCFA (correction de l'usager, déc. 2026 : ils suivent des lignes) |
 | CA18 | Générer le jeu de données publié (F13) | GTFS corrigé valide (validateur GTFS sans erreur bloquante), fichier des prix et des attentes, journal des corrections et README avec licence et attribution ; aucun identifiant de contributeur ni signalement brut dans les fichiers (RG14) |
 
 ---
