@@ -84,9 +84,9 @@ def gtfs(version, aujourdhui):
                                  for t in trips if t.intervalle_estime_s]),
         "shapes.txt": _csv(["shape_id", "shape_pt_lat", "shape_pt_lon", "shape_pt_sequence"], shapes),
         "feed_info.txt": _csv(["feed_publisher_name", "feed_publisher_url", "feed_lang", "feed_start_date",
-                               "feed_end_date", "feed_version"],
+                               "feed_end_date", "feed_version", "feed_contact_url"],
                               [["Babi Transit", SITE, "fr", f"{aujourdhui:%Y%m%d}", f"{fin:%Y%m%d}",
-                                f"v{version.numero}"]]),
+                                f"v{version.numero}", f"{SITE}/a-propos"]]),
     }, {"lignes": len(routes), "trajets": len(trips), "arrets": len(stops), "passages": len(stop_times),
         "lignes_ecartees": Route.objects.filter(version=version).exclude(statut=Route.Statut.OK).count()}
 

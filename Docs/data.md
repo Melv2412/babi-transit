@@ -77,3 +77,12 @@ Une recherche texte simple ne suffit pas : il faut tenir compte de la commune, d
 ---
 
 [← Index du PRD](./README.md)
+
+## Contrôle du GTFS publié (validateur MobilityData)
+
+Le jeu publié (F13) se contrôle avec le validateur officiel de MobilityData (Java 17, `gtfs-validator-9.0.1-cli.jar`, téléchargé depuis les versions GitHub de MobilityData) :
+
+1. `manage.py publier_jeu --sortie <dossier>` écrit `babi-transit-gtfs.zip`.
+2. `java -jar gtfs-validator-9.0.1-cli.jar -i babi-transit-gtfs.zip -o <rapport>` produit `report.json` et `report.html`.
+
+Résultat du 17/12/2026 sur la version 7 : aucune erreur bloquante (critère CA18). Avertissements restants : 5 vitesses entre arrêts voisins et 1 entre arrêts éloignés, tous sur la ligne gbaka Treichville Gare de Bassam ↔ Grand-Bassam (temps du GTFS d'origine très serrés vers Anani, à vérifier sur le terrain) ; 3 trajets en double ; 2 arrêts hors ordre sur le tracé ; casse et caractères accentués des noms.
