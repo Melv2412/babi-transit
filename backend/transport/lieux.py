@@ -215,7 +215,41 @@ def stop_places(version):
     index = Index(list(places.values()))
     _stop_cache.clear()  # une seule version servie à la fois
     _stop_cache[key] = (time.monotonic(), places, index)
+    _hub_cache.clear()
     return places, index
+
+
+HUB_RADIUS_M = 1000  # point intérieur d'une commune à plus de 1 km de tout arrêt desservi : il est déplacé
+_hub_cache = {}  # (version, date de création) -> {commune: lieu d'arrêt}
+
+
+def commune_hubs(version):
+    """{commune: arrêt le plus desservi} pour les communes dont le point intérieur est loin de tout arrêt desservi.
+
+    Grand-Bassam s'étend loin dans la campagne : son point intérieur tombait en brousse à 6 km de la ville, et
+    « aller à Grand-Bassam » ne donnait aucun itinéraire. On place alors la commune sur sa gare (l'arrêt aux plus
+    nombreuses lignes, le plus proche du point intérieur à égalité). Les communes urbaines, dont le point intérieur
+    est entouré d'arrêts, ne bougent pas : leur arrêt le plus desservi est souvent à la frontière d'une voisine.
+    """
+    key = (version.pk, version.cree_le)
+    if key in _hub_cache:
+        return _hub_cache[key]
+    places, _ = stop_places(version)
+    served = [p for p in places.values() if p["nb_lignes"]]
+    hubs = {}
+    for e in poi_index().entries:
+        if e["categorie"] != "Commune":
+            continue
+        here = (e["lat"], e["lon"])
+        if any(engine.distance_m(here, (p["lat"], p["lon"])) <= HUB_RADIUS_M for p in served):
+            continue
+        inside = [p for p in served if zone_of(p["lat"], p["lon"]) == e["nom"]]
+        if inside:
+            top = max(p["nb_lignes"] for p in inside)
+            hubs[e["nom"]] = min((p for p in inside if p["nb_lignes"] == top),
+                                 key=lambda p: engine.distance_m(here, (p["lat"], p["lon"])))
+    _hub_cache[key] = hubs
+    return hubs
 
 
 # --- Résolution -------------------------------------------------------------------------------------------------
@@ -234,6 +268,7 @@ def resolve(version, text, here=None, limit=5, commune=None):
     named = named or (commune if commune in COMMUNE_NAMES.values() else None)
     weights = 0.55 + 0.10 + (0.20 if named else 0) + (0.15 if here else 0)
     _, stops = stop_places(version)
+    hubs = commune_hubs(version)
     scored = {}
     for index in (stops, poi_index()):
         pool = index.candidates(query) + (index.candidates(rest) if rest and rest != query else [])
@@ -241,6 +276,8 @@ def resolve(version, text, here=None, limit=5, commune=None):
             key = e["slug"] or e["id"]
             if key in scored:
                 continue
+            if e["categorie"] == "Commune" and e["nom"] in hubs:  # commune placée sur sa gare
+                e = {**e, "lat": hubs[e["nom"]]["lat"], "lon": hubs[e["nom"]]["lon"]}
             t = max(text_score(query, f, fuzzy) for f in e["formes"])
             if rest != query and rest:  # saisie sans la commune nommée (« Sicogi » de « Sicogi Yopougon »)
                 t = max(t, REST_FACTOR * max(text_score(rest, f, False) for f in e["formes"]))

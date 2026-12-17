@@ -150,6 +150,18 @@ class PlacesApi(TestCase):
         r = self.client.get("/api/places/resolve/", {"q": "grand carrefour"}).json()
         self.assertEqual(r["lieux"][0]["slug"], "grand-carrefour")
 
+    def test_commune_far_from_stops_moves_to_its_station(self):
+        # Grand-Bassam : point intérieur en brousse, à 2 km du seul arrêt desservi ; Treichville : à côté d'un arrêt.
+        def commune(nom, lat, lon):
+            return {"type": "lieu", "id": f"r-{nom}", "slug": None, "nom": nom, "alias": [], "categorie": "Commune",
+                    "commune": nom, "quartier": None, "lat": lat, "lon": lon, "notoriete": 0.6, "nb_lignes": None}
+        index = lieux.Index([commune("Grand-Bassam", 5.233195, -3.785372), commune("Treichville", 5.2990, -4.0010)])
+        with mock.patch.object(lieux, "poi_index", return_value=index):
+            bassam = self.client.get("/api/places/resolve/", {"q": "Grand-Bassam"}).json()["lieux"][0]
+            treich = self.client.get("/api/places/resolve/", {"q": "Treichville"}).json()["lieux"][0]
+        self.assertEqual((bassam["categorie"], bassam["lat"], bassam["lon"]), ("Commune", 5.2136, -3.788))  # Rosiers
+        self.assertEqual((treich["lat"], treich["lon"]), (5.2990, -4.0010))  # inchangée
+
     def test_parse(self):
         with mock.patch.dict("os.environ", {}, clear=True):
             r = self.client.post("/api/query/parse/", {"q": "de Rosiers à l'ESATIC"}, content_type="application/json")
