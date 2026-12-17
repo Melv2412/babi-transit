@@ -1,0 +1,98 @@
+"""Règles des temps signalés (hypothèses de conception, à valider sur le terrain).
+
+- bornes : une attente de 0 à 240 min ; une durée de 1 à 360 min, montée dans les 12 dernières heures ;
+- limites (comme RG05) : un signalement par ligne, arrêt et heure ; 30 signalements par jour, attentes et durées
+  confondues ;
+- suppression pendant 1 h (comme RG13) ;
+- affichage (comme RG03) : dès un signalement, « non confirmé » ; « confirmé » à partir de 3 contributeurs
+  différents sur les 60 derniers jours.
+Pas de signalement aberrant à modérer en V1 : les bornes suffisent, l'administrateur peut rejeter dans l'admin.
+"""
+from datetime import timedelta
+from statistics import median
+
+from django.utils import timezone
+
+from prix.calcul import quantile
+from routing.engine import SLOTS
+
+from .models import DurationReport, Statut, WaitReport
+
+ATTENTE_MAX_MIN = 240
+DUREE_MIN_S, DUREE_MAX_S = 60, 360 * 60
+MONTEE_MAX_PASSE = timedelta(hours=12)
+HORLOGE_TOLERANCE = timedelta(minutes=5)  # horloge du téléphone
+UN_PAR_ARRET = timedelta(hours=1)
+MAX_PAR_JOUR = 30
+DELAI_SUPPRESSION = timedelta(hours=1)
+FENETRE = timedelta(days=60)
+CONFIRMATION_CONTRIBUTEURS = 3
+
+TRANCHES = [f"{a:02d}-{b:02d}" for a, b in SLOTS]
+
+
+def tranche_de(quand):
+    """Tranche horaire (RG06) d'un instant, à l'heure d'Abidjan, par exemple « 06-12 »."""
+    heure = timezone.localtime(quand).hour
+    for (debut, fin), nom in zip(SLOTS, TRANCHES):
+        if debut <= heure < fin:
+            return nom
+    return TRANCHES[-1]  # 00-04
+
+
+def resume(valeurs):
+    """Résumé de [(contributeur, valeur), ...] : statut, médiane, quartiles, nombres de signalements et de
+    contributeurs. Un signalement sans compte (supprimé) compte comme un contributeur à lui seul."""
+    if not valeurs:
+        return {"statut": "inconnu", "mediane": None, "p25": None, "p75": None,
+                "nb_signalements": 0, "nb_contributeurs": 0}
+    triees = sorted(v for _, v in valeurs)
+    nb = len({u if u is not None else f"r{i}" for i, (u, _) in enumerate(valeurs)})
+    return {"statut": "confirme" if nb >= CONFIRMATION_CONTRIBUTEURS else "non_confirme",
+            "mediane": round(median(triees), 1), "p25": round(quantile(triees, 0.25), 1),
+            "p75": round(quantile(triees, 0.75), 1), "nb_signalements": len(valeurs), "nb_contributeurs": nb}
+
+
+def _par_tranche(couples):
+    """couples : [(tranche, contributeur, valeur)] -> les 7 tranches, chacune résumée (« inconnu » si vide)."""
+    groupes = {t: [] for t in TRANCHES}
+    for tranche, user, valeur in couples:
+        groupes[tranche].append((user, valeur))
+    return [{"tranche": t, **resume(groupes[t])} for t in TRANCHES]
+
+
+def attentes_par_tranche(ligne_gtfs_id, direction, maintenant=None):
+    """Attente (minutes) par tranche horaire pour une ligne et un sens, sur 60 jours."""
+    maintenant = maintenant or timezone.now()
+    rows = WaitReport.objects.filter(ligne_gtfs_id=ligne_gtfs_id, direction=direction, statut=Statut.VALIDE,
+                                     signale_le__gte=maintenant - FENETRE)
+    return _par_tranche([(r.tranche, r.user_id, r.attente_min) for r in rows])
+
+
+def durees_par_tranche(ligne_gtfs_id, direction, depuis="", vers="", maintenant=None):
+    """Durée par tranche horaire (en minutes pour un tronçon précis, sinon facteur appliqué au temps du GTFS).
+    Le facteur (durée réelle / durée du GTFS) est celui que lit le moteur d'itinéraire (DURATION_TABLE)."""
+    maintenant = maintenant or timezone.now()
+    rows = DurationReport.objects.filter(ligne_gtfs_id=ligne_gtfs_id, direction=direction, statut=Statut.VALIDE,
+                                         monte_le__gte=maintenant - FENETRE)
+    if depuis and vers:
+        rows = rows.filter(depuis_gtfs_stop_id=depuis, vers_gtfs_stop_id=vers)
+        return _par_tranche([(r.tranche, r.user_id, r.duree_s / 60) for r in rows])
+    return _par_tranche([(r.tranche, r.user_id, r.duree_s / r.duree_gtfs_s) for r in rows if r.duree_gtfs_s])
+
+
+def refus_limites(user, modele, filtre, champ_date, maintenant):
+    """Message de refus (limites par arrêt et par jour), ou None. `filtre` désigne l'arrêt ou le tronçon."""
+    a_moi = modele.objects.filter(user=user).exclude(statut=Statut.SUPPRIME)
+    if a_moi.filter(**filtre, **{f"{champ_date}__gt": maintenant - UN_PAR_ARRET}).exists():
+        return "Tu as déjà signalé ce temps il y a moins d'une heure."
+    hier = maintenant - timedelta(days=1)
+    total = sum(m.objects.filter(user=user, **{f"{c}__gt": hier}).exclude(statut=Statut.SUPPRIME).count()
+                for m, c in ((WaitReport, "signale_le"), (DurationReport, "cree_le")))
+    if total >= MAX_PAR_JOUR:
+        return f"Tu as atteint la limite de {MAX_PAR_JOUR} signalements en 24 heures. Merci pour ton aide !"
+    return None
+
+
+def supprimable_jusqu_a(rapport):
+    return (getattr(rapport, "signale_le", None) or rapport.cree_le) + DELAI_SUPPRESSION

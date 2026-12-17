@@ -355,8 +355,12 @@ V1 : module `transport/publication.py`, commande `manage.py publier_jeu --sortie
 | POST | `/api/fares/` | Contributeur | Signaler un prix : `ligne`, `depuis`, `vers`, `montant_fcfa`, `paye_le` (ISO 8601, 2 dernières heures) |
 | GET | `/api/fares/mine/` | Contributeur | Ses signalements des 30 derniers jours |
 | DELETE | `/api/fares/{id}/` | Contributeur | Supprimer son signalement, pendant 1 h (RG13) |
-| POST | `/api/waits/` | Contributeur | Signaler un temps d'attente |
-| POST | `/api/durations/` | Contributeur | Signaler une durée de trajet |
+| GET | `/api/waits/?ligne=&direction=` | Public | Attente par tranche horaire (RG06) sur 60 jours : médiane, quartiles, nombre de signalements et de contributeurs, statut (inconnu / non confirmé / confirmé à 3 contributeurs) |
+| POST | `/api/waits/` | Contributeur | Signaler un temps d'attente : `ligne`, `arret`, `direction` (destination du trajet), `attente_min` (0 à 240) ; un par arrêt et par heure, 30 par jour attentes et durées confondues (Hypothèse) |
+| DELETE | `/api/waits/{id}/` | Contributeur | Supprimer son signalement, pendant 1 h |
+| GET | `/api/durations/?ligne=&direction=[&depuis=&vers=]` | Public | Durée par tranche horaire : en minutes pour un tronçon, sinon facteur appliqué au temps du GTFS (celui que lit le moteur d'itinéraire) |
+| POST | `/api/durations/` | Contributeur | Signaler une durée de trajet : `ligne`, `depuis`, `vers`, `direction`, `monte_le`, `arrive_le` (ISO 8601 ; montée dans les 12 dernières heures, durée de 1 min à 6 h) ; mêmes limites |
+| DELETE | `/api/durations/{id}/` | Contributeur | Supprimer son signalement, pendant 1 h |
 | POST | `/api/corrections/` | Contributeur | Signaler une correction : `type` (arret_manquant, arret_deplace, nom_arret, ligne_inexistante, ligne_modifiee, nouvelle_ligne), cible `ligne` (id) ou `lieu` (slug d'arrêt), `position`, `nom`, `alias`, `description`, `vehicule`, `depart`, `arrivee`, `arrets` selon le type ; 20 par jour au plus, un doublon en attente est refusé (Hypothèse) |
 | GET | `/api/corrections/open/?ligne=&lieu=` | Public | Signalements en attente d'une ligne ou d'un lieu (sans cible : les nouvelles lignes proposées), sans leurs auteurs |
 | GET | `/api/corrections/mine/` | Contributeur | Ses signalements de correction des 90 derniers jours, avec leur statut et `corrigee` (intégrés à la version publiée, F11) |

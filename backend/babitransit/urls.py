@@ -7,6 +7,7 @@ from comptes import views as comptes
 from corrections import views as corrections
 from prix import views as prix
 from routing import views as routing_views
+from temps import views as temps
 from transport import api
 
 admin.site.site_header = "Babi Transit"
@@ -42,4 +43,8 @@ urlpatterns = [
     path("api/fares/", prix.fares),
     path("api/fares/mine/", prix.my_fares),
     path("api/fares/<int:pk>/", prix.fare_detail),
+    path("api/waits/", temps.waits),
+    path("api/waits/<int:pk>/", temps.wait_detail),
+    path("api/durations/", temps.durations),
+    path("api/durations/<int:pk>/", temps.duration_detail),
 ]
