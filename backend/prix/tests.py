@@ -275,14 +275,18 @@ class AffichageTests(TestCase):
         self.report(0, 500, ligne="v6-1", de="", a="")
         connu = {"etapes": [self.etape("gbaka-1", "A", "B"), {"type": "marche"}, self.etape("v6-1", "B", "C")]}
         inconnu = {"etapes": [self.etape("gbaka-1", "B", "C")]}
-        course = {"etapes": [self.etape("gbaka-1", "A", "B"), {"type": "course", "prix_fcfa": [500, 1000]}]}
-        prix_itineraires([connu, inconnu, course])
+        course = {"etapes": [self.etape("gbaka-1", "A", "B"),
+                             {"type": "course", "prix_fcfa": [500, 1000], "prix_a_negocier": True}]}
+        woro = {"etapes": [self.etape("gbaka-1", "A", "B"),
+                           {"type": "course", "prix_fcfa": [250, 250], "prix_a_negocier": False}]}
+        prix_itineraires([connu, inconnu, course, woro])
         self.assertEqual(connu["etapes"][0]["prix"]["mediane"], 250)
         self.assertEqual(connu["etapes"][2]["prix"]["mediane"], 500)  # voiture 6 places : prix de la ligne
         self.assertEqual((connu["prix_total_fcfa"], connu["prix_a_partir_de"]), (750, False))
         self.assertEqual(inconnu["etapes"][0]["prix"]["statut"], "inconnu")
         self.assertIsNone(inconnu["prix_total_fcfa"])
         self.assertEqual((course["prix_total_fcfa"], course["prix_a_partir_de"]), (750, True))
+        self.assertEqual((woro["prix_total_fcfa"], woro["prix_a_partir_de"]), (500, False))  # woro-woro de Bassam
 
     def test_aberrant_seul_en_verification(self):
         from .affichage import prix_itineraires

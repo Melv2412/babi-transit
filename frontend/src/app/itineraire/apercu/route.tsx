@@ -22,7 +22,7 @@ function segments(it: Itinerary, from: Endpoint, to: Endpoint): Seg[] {
     } else if (s.type === "marche") {
       out.push({ pts: [s.de ?? from, s.vers ?? to], color: "#0284c7", dash: "4 14", width: 8 });
     } else if (s.type === "course") {
-      out.push({ pts: [s.de, to], color: "#57534e", dash: "18 12", width: 8 });
+      out.push({ pts: [s.de ?? from, to], color: "#57534e", dash: "18 12", width: 8 });
     }
   }
   return out;

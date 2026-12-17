@@ -246,7 +246,7 @@ class Bassam(SimpleTestCase):
     def test_inside_bassam(self):
         course = Network.taxi(self.GARE, self.PLAGE)
         self.assertEqual(course["vehicule"], "woro_bassam")
-        self.assertEqual(course["prix_fcfa"], [100, 300])
+        self.assertEqual(course["prix_fcfa"], [250, 250])  # 2,9 km, hors des quartiers connus
         self.assertFalse(course["prix_a_negocier"])
 
     def test_no_course_leaving_bassam(self):
@@ -261,7 +261,45 @@ class Bassam(SimpleTestCase):
         [it] = net.route((5.30, -3.90), (5.205, -3.735), 5 * H)
         course = it["etapes"][-1]
         self.assertEqual((course["type"], course["vehicule"]), ("course", "woro_bassam"))
-        self.assertEqual(course["prix_fcfa"], [100, 300])
+        low, high = course["prix_fcfa"]
+        self.assertEqual(low, high)
+        self.assertIn(low, (100, 200, 250, 300))
+
+
+class BassamPrice(SimpleTestCase):
+    """Prix d'un woro-woro dans Bassam : les trajets payés par l'usager (témoignage, décembre 2026)."""
+    ROSIERS, ROSIERS_6 = (5.21446, -3.780448), (5.215332, -3.772955)
+    IRMA, ST_ESPRIT, PETIT_MARCHE = (5.211537, -3.742183), (5.21168, -3.757816), (5.21765, -3.735371)
+    MOCKEYVILLE, CITY_DIA = (5.216516, -3.761374), (5.2109, -3.7653)
+    QUARTIER_FRANCE, MODESTE = (5.196492, -3.736798), (5.222706, -3.825769)
+
+    def test_temoignage(self):
+        for a, b, price in [
+            (self.ROSIERS, self.IRMA, 250), (self.ROSIERS, self.ST_ESPRIT, 250),
+            (self.ROSIERS, self.ROSIERS_6, 100), (self.ROSIERS, self.QUARTIER_FRANCE, 300),
+            (self.ROSIERS, self.MODESTE, 300), (self.ROSIERS, self.MOCKEYVILLE, 250),
+            (self.ROSIERS, self.CITY_DIA, 200), (self.ROSIERS, self.PETIT_MARCHE, 250),
+            (self.IRMA, self.MOCKEYVILLE, 250), (self.IRMA, self.PETIT_MARCHE, 200),
+        ]:
+            with self.subTest(a=a, b=b):
+                self.assertEqual(engine.bassam_price(a, b), price)
+                self.assertEqual(engine.bassam_price(b, a), price)
+
+    def test_bout_de_ville_depuis_pres(self):
+        """Vers la vieille ville depuis IRMA (1,8 km) : pas le tarif des longues courses (estimation, non vérifiée)."""
+        self.assertEqual(engine.bassam_price(self.IRMA, self.QUARTIER_FRANCE), 250)
+
+    def test_direct_course(self):
+        it = Network.direct_course(14 * H, Network.taxi(self.ROSIERS, self.IRMA))
+        self.assertEqual((it["prix_total_fcfa"], it["prix_a_partir_de"], it["correspondances"]), (250, False, 0))
+        self.assertIsNone(it["etapes"][0]["de"])
+
+    def test_rank_direct(self):
+        """Le woro-woro direct passe devant le gbaka suivi d'un woro-woro, plus lent : celui-ci est écarté."""
+        direct = Network.direct_course(14 * H, Network.taxi(self.ROSIERS, self.IRMA))
+        gbaka_course = {"duree_s": direct["duree_s"] + 600, "avec_course": True}
+        gbaka_seul = {"duree_s": direct["duree_s"] + 300, "avec_course": False}
+        self.assertEqual(Network.rank_direct([gbaka_course, gbaka_seul], direct), [direct, gbaka_seul])
 
 
 class Walk(SimpleTestCase):

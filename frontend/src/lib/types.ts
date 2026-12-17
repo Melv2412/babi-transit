@@ -46,7 +46,8 @@ export interface RideStep {
 export interface CourseStep {
   type: "course";
   vehicule: string;
-  de: StopRef;
+  /** null : course de bout en bout, depuis le départ (woro-woro dans Bassam). */
+  de: StopRef | null;
   vers: null;
   distance_m: number;
   duree_s: number;

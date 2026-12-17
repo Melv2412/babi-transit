@@ -9,6 +9,7 @@ from rest_framework.response import Response
 
 from prix.affichage import prix_itineraires
 
+from .engine import Network
 from .loader import network
 
 
@@ -50,16 +51,23 @@ def itineraries(request):
     if net is None:
         return Response({"erreurs": {"donnees": "aucune version importée"}}, status=503)
     results = net.route(origin, destination, at)
+    prix_itineraires(results)
+    taxi = net.taxi(origin, destination)
+    if taxi and taxi["vehicule"] == "woro_bassam":
+        # Dans Bassam, le woro-woro de bout en bout est un itinéraire comme un autre, classé avec eux. Un
+        # itinéraire qui finit en woro-woro et arrive plus tard que lui coûte plus et prend plus de temps : écarté.
+        direct = Network.direct_course(at, taxi)
+        results = Network.rank_direct(results, direct)
+        taxi = None
     walk = net.walk(origin, destination)
     if walk:  # à pied plus vite : un véhicule n'apporte rien (H24)
         results = [r for r in results if r["duree_s"] < walk["duree_s"]]
-    prix_itineraires(results)
     return Response({
         "version": version.numero,
         "avertissement": ("Attentes et durées estimées à partir d'un seul témoignage, par tranche horaire et par sens "
                           "(duree_source « temoignage »). Sans information pour la tranche, le temps en véhicule est "
                           "celui du GTFS 2023 (duree_source « gtfs ») : fixe à toute heure, il ignore les embouteillages."),
         "itineraires": results,
-        "taxi": net.taxi(origin, destination),
+        "taxi": taxi,
         "a_pied": walk,
     })

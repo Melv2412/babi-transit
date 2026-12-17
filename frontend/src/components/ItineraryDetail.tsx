@@ -7,7 +7,7 @@ import VehicleIcon from "./VehicleIcon";
 import FarePrice, { totalText } from "./FarePrice";
 import FareReport from "./FareReport";
 import type { MapLine, MapPoint } from "./MapView";
-import { fcfa, lineName, meters, minutes, range, vehicle, vehicleTone } from "@/lib/format";
+import { lineName, meters, minutes, priceRange, range, vehicle, vehicleTone } from "@/lib/format";
 import type { Endpoint, Itinerary, Step } from "@/lib/types";
 
 const MapView = dynamic(() => import("./MapView"), { ssr: false });
@@ -34,7 +34,8 @@ function mapData(it: Itinerary, from: Endpoint, to: Endpoint): { lines: MapLine[
       const b = s.vers ?? to;
       lines.push({ coords: [[a.lon, a.lat], [b.lon, b.lat]], color: COLORS.marche, dashed: true });
     } else if (s.type === "course") {
-      lines.push({ coords: [[s.de.lon, s.de.lat], [to.lon, to.lat]], color: COLORS.course, dashed: true });
+      const a = s.de ?? from; // course de bout en bout : depuis le départ
+      lines.push({ coords: [[a.lon, a.lat], [to.lon, to.lat]], color: COLORS.course, dashed: true });
     }
   }
   return { lines, points };
@@ -200,7 +201,7 @@ function StepRow({ step: s, from, to, last }: { step: Step; from: Endpoint; to: 
           {meters(s.distance_m)}, environ {minutes(s.duree_s)}
         </p>
         <p className="text-sm text-stone-600">
-          {fcfa(s.prix_fcfa[0])} à {fcfa(s.prix_fcfa[1])} FCFA{s.prix_a_negocier ? " · à négocier · prix indicatif selon la distance" : " · prix indicatif"}
+          {priceRange(s.prix_fcfa)} FCFA{s.prix_a_negocier ? " · à négocier · prix indicatif selon la distance" : " · prix habituel"}
         </p>
       </>
     );

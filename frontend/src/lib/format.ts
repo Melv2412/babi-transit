@@ -25,6 +25,11 @@ export function fcfa(n: number): string {
   return n.toLocaleString("fr-FR").replace(/ | /g, " ");
 }
 
+/** « 250 » pour un prix unique, « 2 000 à 3 000 » pour une fourchette. */
+export function priceRange([low, high]: [number, number]): string {
+  return low === high ? fcfa(low) : `${fcfa(low)} à ${fcfa(high)}`;
+}
+
 const VEHICLES: Record<string, string> = {
   gbaka: "Gbaka",
   voiture_6_places: "Woro-woro",

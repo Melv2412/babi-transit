@@ -7,7 +7,7 @@ import { ArrowLeft, Check, ChevronRight, Clock, Footprints, LoaderCircle, Share2
 import VehicleIcon from "./VehicleIcon";
 import { totalText } from "./FarePrice";
 import ItineraryDetail from "./ItineraryDetail";
-import { encodePoint, fcfa, lineName, meters, minutes, nowHHMM, vehicle, vehicleTone } from "@/lib/format";
+import { encodePoint, fcfa, lineName, meters, minutes, nowHHMM, priceRange, vehicle, vehicleTone } from "@/lib/format";
 import type { Endpoint, ItinerariesResponse, Itinerary, TaxiOption } from "@/lib/types";
 
 const MapView = dynamic(() => import("./MapView"), { ssr: false });
@@ -179,7 +179,7 @@ function TaxiCard({ taxi }: { taxi: TaxiOption }) {
       </p>
       <p className="text-sm text-stone-700">
         <strong className="font-semibold text-ink">
-          {fcfa(taxi.prix_fcfa[0])} à {fcfa(taxi.prix_fcfa[1])} FCFA
+          {priceRange(taxi.prix_fcfa)} FCFA
         </strong>{" "}
         {isTaxi ? "· à négocier · prix indicatif selon la distance" : "· prix indicatif"}
       </p>

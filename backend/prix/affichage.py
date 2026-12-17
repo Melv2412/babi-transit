@@ -19,7 +19,7 @@ def _indicatif(est, vehicule):
 
 def prix_itineraires(itineraires):
     """Ajoute `prix` à chaque étape en véhicule et le total à chaque itinéraire (F4) : somme des tronçons,
-    seulement si tous ont un prix ; « à partir de » si l'itinéraire comprend une course."""
+    seulement si tous ont un prix ; « à partir de » si l'itinéraire comprend une course à négocier (pas le woro-woro de Bassam, à prix fixe)."""
     etapes = [s for it in itineraires for s in it["etapes"] if s["type"] == "vehicule"]
     if not etapes:
         for it in itineraires:
@@ -47,7 +47,8 @@ def prix_itineraires(itineraires):
         courses = sum(s["prix_fcfa"][0] for s in it["etapes"] if s["type"] == "course")
         connu = bool(montants or courses) and None not in montants
         it["prix_total_fcfa"] = sum(montants) + courses if connu else None
-        it["prix_a_partir_de"] = courses > 0
+        # « À partir de » seulement pour un taxi compteur, dont le prix se négocie ; un woro-woro de Bassam a un prix.
+        it["prix_a_partir_de"] = any(s["type"] == "course" and s["prix_a_negocier"] for s in it["etapes"])
         # Sinon, une fourchette si chaque prix manquant a un prix indicatif.
         bornes = [(p["prix_mis_en_avant"],) * 2 if p["prix_mis_en_avant"] is not None else p["indicatif_fcfa"]
                   for p in vehicules]

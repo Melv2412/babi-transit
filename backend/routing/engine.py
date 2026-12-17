@@ -42,7 +42,41 @@ TAXI_YOPOUGON = 2.0
 # Grand-Bassam (commune hors du District d'Abidjan) : pas de taxi compteur, seulement des woro-woro 4 places
 # qui restent dans la ville, 100 à 300 FCFA (terrain-corridor.md). Cadre approximatif de la ville (H23).
 BASSAM = ((5.15, 5.27), (-3.83, -3.65))
-WORO_BASSAM_FCFA = (100, 300)
+WORO_BASSAM_FCFA = (100, 300)  # bornes : les prix réels sont 100, 200, 250 ou 300 (témoignage, décembre 2026)
+
+# Prix d'une course en woro-woro dans Bassam, d'après les trajets payés par l'usager (Rosiers -> IRMA 250,
+# -> City Dia 200, -> Mockeyville 250, -> Quartier France 300, -> Modeste 300, Rosiers -> Rosiers 100, IRMA ->
+# Petit marché 200...). La distance seule ne l'explique pas : le prix dépend des quartiers. Quartiers d'OSM
+# (nom, groupe, lat, lon) ; un point appartient au quartier le plus proche s'il en est à moins de BASSAM_QUARTIER_M.
+BASSAM_QUARTIERS = [
+    ("Rosiers 1", "Rosiers", 5.2142, -3.7780), ("Rosiers 2", "Rosiers", 5.2143, -3.7783),
+    ("Rosiers 3", "Rosiers", 5.2151, -3.7833), ("Rosiers 4", "Rosiers", 5.2151, -3.7835),
+    ("Rosiers 6", "Rosiers", 5.2153, -3.7730), ("Rosier", "Rosiers", 5.2145, -3.7804),
+    ("City Dia", "City Dia", 5.2109, -3.7653), ("Mockeyville", "Mockeyville", 5.2165, -3.7614),
+    ("Mockeyville extension", "Mockeyville extension", 5.2226, -3.7742),
+    ("Azuretti", "Azuretti", 5.2035, -3.7794), ("Vitré Un", "Vitré Un", 5.2420, -3.7714),
+    # Vieille ville, après le pont, et Moossou : 300 depuis Rosiers (bordure de Moossou à 250 : 300 par prudence).
+    ("Quartier France", "Quartier France", 5.1965, -3.7368), ("Petit Paris", "Petit Paris", 5.2000, -3.7338),
+    ("Quartier Phare", "Quartier Phare", 5.2078, -3.7334), ("Moossou", "Moossou", 5.2262, -3.7220),
+    ("Ekressinville", "Ekressinville", 5.2242, -3.6855), ("Mondoukou", "Mondoukou", 5.1869, -3.6808),
+    # Modeste et les cités autour, côté Abidjan : 300 depuis Rosiers.
+    ("Modeste", "Modeste", 5.2227, -3.8258), ("Gbamblé", "Gbamblé", 5.2162, -3.8260),
+    ("Cité Italia", "Cité Italia", 5.2224, -3.8196), ("Cité Italia 2", "Cité Italia 2", 5.2238, -3.8260),
+    ("Résidences Océanes", "Résidences Océanes", 5.2279, -3.8297),
+    ("Résidences Azur", "Résidences Azur", 5.2239, -3.8233), ("Cité Rive 2", "Cité Rive 2", 5.2221, -3.8166),
+    ("Cité Mouroufié", "Cité Mouroufié", 5.2264, -3.8161), ("Cité Sidi", "Cité Sidi", 5.2205, -3.8126),
+    ("Cité Baobab", "Cité Baobab", 5.2224, -3.8124), ("Villas Palmera", "Villas Palmera", 5.2234, -3.8109),
+    ("Cité Venise", "Cité Venise", 5.2445, -3.8275), ("Cité La Paix", "Cité La Paix", 5.2484, -3.8265),
+]
+BASSAM_QUARTIER_M = 600
+BASSAM_LOIN = {"Quartier France", "Petit Paris", "Quartier Phare", "Moossou", "Ekressinville", "Mondoukou",
+               "Modeste", "Gbamblé", "Cité Italia", "Cité Italia 2", "Résidences Océanes", "Résidences Azur",
+               "Cité Rive 2", "Cité Mouroufié", "Cité Sidi", "Cité Baobab", "Villas Palmera", "Cité Venise",
+               "Cité La Paix"}
+BASSAM_LOIN_M = 3000    # 300 vers ces quartiers depuis plus loin que ça ; IRMA -> Quartier France (1,8 km) : 250
+BASSAM_PROCHE_M = 1500  # au plus : 200 (IRMA -> Petit marché, 1,0 km) ; au-delà, 250 (Rosiers -> IRMA, 4,3 km)
+# Paires connues qui contredisent la distance : Rosiers 6 -> Mockeyville fait 1,2 km mais coûte 250.
+BASSAM_PAIRES = {frozenset(("Rosiers", "City Dia")): 200, frozenset(("Rosiers", "Mockeyville")): 250}
 WALK_ALONE_M = 1500  # à vol d'oiseau : au-delà (≈ 2 km et 26 min par la route), on ne propose plus d'y aller à pied (H24)
 
 # Attente (min, max) en minutes avant d'avoir une place, par tranche horaire (RG06) et par sens.
@@ -117,14 +151,34 @@ def in_bassam(pos):
     return lat0 <= pos[0] <= lat1 and lon0 <= pos[1] <= lon1
 
 
+def bassam_group(pos):
+    """Groupe du quartier de Bassam le plus proche de `pos`, ou None s'il est à plus de BASSAM_QUARTIER_M."""
+    d, group = min((distance_m(pos, (lat, lon)), g) for _, g, lat, lon in BASSAM_QUARTIERS)
+    return group if d <= BASSAM_QUARTIER_M else None
+
+
+def bassam_price(a, b):
+    """Prix en FCFA d'une course en woro-woro de `a` à `b` dans Bassam : 100, 200, 250 ou 300."""
+    ga, gb = bassam_group(a), bassam_group(b)
+    if ga and ga == gb:
+        return 100
+    if ga and gb and frozenset((ga, gb)) in BASSAM_PAIRES:
+        return BASSAM_PAIRES[frozenset((ga, gb))]
+    d = distance_m(a, b)
+    if (ga in BASSAM_LOIN or gb in BASSAM_LOIN) and d > BASSAM_LOIN_M:
+        return 300
+    return 200 if d <= BASSAM_PROCHE_M else 250
+
+
 def course(a, b, meters):
     """Une course de `a` à `b` (lat, lon) sur `meters` par la route : woro-woro dans Bassam, taxi compteur
     ailleurs ; None au départ de Bassam vers l'extérieur (pas de taxi compteur à Bassam)."""
     if in_bassam(a):
         if not in_bassam(b):
             return None
+        price = bassam_price(a, b)
         return {"vehicule": "woro_bassam", "distance_m": round(meters), "duree_s": woro_s(meters), "estimee": True,
-                "prix_fcfa": list(WORO_BASSAM_FCFA), "prix_a_negocier": False}
+                "prix_fcfa": [price, price], "prix_a_negocier": False}
     return {"vehicule": "woro_woro_intercommunal", "distance_m": round(meters), "duree_s": woro_s(meters),
             "estimee": True, "prix_fcfa": list(taxi_price(a, b)), "prix_a_negocier": True}
 
@@ -461,6 +515,24 @@ class Network:
             "duree_trajet_sans_information": any(s.get("duree_source") == "gtfs" for s in steps),
             "etapes": [s for s in steps if not (s["type"] == "marche" and s["distance_m"] == 0)],
         }
+
+    @classmethod
+    def direct_course(cls, depart_s, course_option):
+        """L'itinéraire « tout le trajet en course » (woro-woro dans Bassam), prix compris, à classer avec les autres."""
+        it = cls._itinerary(depart_s, course_option["duree_s"], 0,
+                            [{"type": "course", "de": None, "vers": None, **course_option}])
+        low, high = course_option["prix_fcfa"]
+        it["prix_total_fcfa"] = low if low == high else None
+        it["prix_a_partir_de"] = False
+        it["prix_indicatif_fcfa"] = None if low == high else [low, high]
+        return it
+
+    @staticmethod
+    def rank_direct(results, direct):
+        """Classe la course de bout en bout parmi les itinéraires, par durée ; écarte ceux qui finissent déjà
+        par une course et ne vont pas plus vite (gbaka puis woro-woro quand le woro-woro direct suffit)."""
+        kept = [r for r in results if not (r["avec_course"] and r["duree_s"] >= direct["duree_s"])]
+        return sorted(kept + [direct], key=lambda r: r["duree_s"])[:MAX_RESULTS]
 
 
 def has_hop(steps):
