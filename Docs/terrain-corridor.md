@@ -84,7 +84,7 @@ Intervalles non précisés : 5 h 30 à 6 h, 11 h 30 à 12 h, 16 h à 17 h, 19 h 
 | Les deux | Gbaka | public | à la gare : le prix du trajet ; en cours de route : peut dépendre de la montée et de la descente |
 | Abidjan | Woro-woro intercommunal = taxi compteur (orange) | pas de ligne : une course n'importe où, y compris dans une seule commune ; absent du GTFS (correction de l'usager, déc. 2026) | selon la distance : environ 500 à 10 000 FCFA |
 | Abidjan | Woro-woro communal (jaune) | public ; reste dans sa commune ; suit des lignes (correction de l'usager, déc. 2026). Décision : on garde les 256 lignes « Woro-woro de <commune> » du GTFS comme lignes communales | 100 à 300 FCFA selon le trajet |
-| Abidjan | Voiture 6 places (« woro-woro banalisé » du GTFS, 85 lignes) | lignes entre communes, gare selon la commune | 800, 1 000 ou 1 200 FCFA selon le trajet |
+| Abidjan | Voiture 6 places (« woro-woro banalisé » du GTFS, 85 lignes) | lignes entre communes, gare selon la commune | 500, 800, 1 000 ou 1 200 FCFA selon le trajet |
 | Bassam | Woro-woro 4 places (rouge) | public (des personnes aux trajets différents montent), mobile, sans gare | 100 à 300 FCFA selon le départ et la destination |
 
 Note : Treichville n'a pas de woro-woro communal ; on n'y trouve que des intercommunaux, qui y font aussi les courses dans la commune. Les communes qui en ont sont à vérifier une par une (H16).
@@ -108,7 +108,7 @@ Les woro-woro de Bassam restent dans leur commune, sans gare, et vont où le cli
 
 Du plus cher au moins cher, selon l'usager : 1. woro-woro intercommunal ; 2. voiture 6 places ; 3. woro-woro communal.
 
-Voiture 6 places : 800, 1 000 ou 1 200 FCFA selon le trajet.
+Voiture 6 places : 500, 800, 1 000 ou 1 200 FCFA selon le trajet. Précision de Melvin (20/12/2026) : il existe aussi des voitures à 500 FCFA, par exemple de Treichville jusqu'à la zone de Cocody près de l'église Saint Jean ; jusqu'à Cocody Riviera 1, 2, 3, c'est 1 000 FCFA. Les zones sont approximatives.
 
 ### Gbaka : prix fixe selon la montée et la descente
 

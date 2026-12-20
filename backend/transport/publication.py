@@ -179,7 +179,7 @@ chaque écart avec le GTFS d'origine est listé dans `corrections.csv`.
 - **Prix** (`prix.csv`) : médiane, 25e et 75e centiles des signalements valides ; `statut` = `confirme` (au moins 3
   contributeurs différents, ou prix inhabituel confirmé), `non_confirme`, `en_verification`. Un tronçon sans arrêts
   (`depuis_stop_id` vide) vaut pour toute la ligne. Sans signalement, prix indicatifs : gbaka selon le trajet ;
-  woro-woro (voiture 6 places) 800, 1 000 ou 1 200 FCFA ; woro-woro communal {wc} FCFA ; taxi compteur selon la distance,
+  woro-woro (voiture 6 places) 500, 800, 1 000 ou 1 200 FCFA ; woro-woro communal {wc} FCFA ; taxi compteur selon la distance,
   500 à 10 000 FCFA, à négocier.
 - **Attentes et durées** : tirées du témoignage d'un usager du corridor Grand-Bassam ↔ Treichville, appliquées par sens
   (`ouest` = vers Abidjan, `est` = vers Grand-Bassam). Une durée max vide signifie « au moins » ; une attente vide,

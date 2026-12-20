@@ -145,7 +145,7 @@ L'usager tape un texte libre : « gare de bassam », « carrefour marché koumas
 - Pour une course, le **tronçon** est le couple lieu de départ → lieu d'arrivée.
 - **Voiture 6 places** : un prix fixe par ligne, le même quel que soit l'arrêt de montée ou de descente, toutes heures confondues (Hypothèse pour les heures). Pour ce type, les règles qui portent sur un tronçon (RG03, RG04, RG05, §8.3) s'appliquent à la ligne.
 - Aucun signalement valide (RG12) : « Prix inconnu — tu l'as payé combien ? » avec un bouton de signalement.
-- Voiture 6 places sans signalement retenu : prix indicatif « 800 à 1 200 FCFA selon le trajet » (terrain-corridor.md), remplacé par les signalements dès qu'il y en a ; l'itinéraire affiche alors une fourchette « environ … au total ».
+- Voiture 6 places sans signalement retenu : prix indicatif « 500 à 1 200 FCFA selon le trajet » (terrain-corridor.md), remplacé par les signalements dès qu'il y en a ; l'itinéraire affiche alors une fourchette « environ … au total ».
 - Un seul signalement valide (RG12), normal : prix affiché avec la mention « non confirmé » (RG03).
 - Signalement aberrant (RG04) : pas de prix affiché, seulement « prix en cours de vérification ».
 - Prix total de l'itinéraire = somme des tronçons, affiché seulement si tous les tronçons ont un prix ; « à partir de » si le trajet comprend une course en woro-woro.
