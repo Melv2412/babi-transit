@@ -75,6 +75,13 @@ export default function Results({ from, to, at }: { from: Endpoint; to: Endpoint
           {state.status === "ok" && state.data.itineraires.length > 0 &&
             ` · ${state.data.itineraires.length} trajet${state.data.itineraires.length > 1 ? "s" : ""}`}
         </p>
+        {state.status === "ok" && state.data.jour_type && (
+          <p className="text-xs text-stone-600">
+            {state.data.jour_type === "weekend"
+              ? "Estimation de week-end : les temps viennent des signalements du week-end, sinon du temps du GTFS."
+              : "Estimation de semaine."}
+          </p>
+        )}
       </header>
 
       {state.status === "chargement" && (
@@ -134,9 +141,10 @@ export default function Results({ from, to, at }: { from: Endpoint; to: Endpoint
           {state.data.a_pied && !walkFirst(state.data) && <WalkCard walk={state.data.a_pied} />}
           {state.data.taxi && <TaxiCard taxi={state.data.taxi} />}
           <p className="text-xs leading-relaxed text-stone-600">
-            Temps et attentes estimés : un seul témoignage d&apos;usager sur le corridor Grand-Bassam ↔ Treichville, par
-            tranche horaire et par sens. Ailleurs ou sans information pour l&apos;heure, le temps de trajet est celui du
-            GTFS 2023, qui ignore les embouteillages. Prix : signalés par les usagers, ou indicatifs en attendant.
+            {state.data.jour_type === "weekend"
+              ? "Temps et attentes du week-end : seulement d'après les signalements du week-end (3 contributeurs). Sans eux, le temps de trajet est celui du GTFS 2023, qui ignore les embouteillages, et l'attente est une valeur par défaut de 15 min."
+              : "Temps et attentes estimés : un seul témoignage d'usager sur le corridor Grand-Bassam ↔ Treichville, par tranche horaire et par sens. Ailleurs ou sans information pour l'heure, le temps de trajet est celui du GTFS 2023, qui ignore les embouteillages."}{" "}
+            Prix : signalés par les usagers, ou indicatifs en attendant.
           </p>
         </>
       )}

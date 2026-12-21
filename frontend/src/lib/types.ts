@@ -78,6 +78,8 @@ export interface Itinerary {
 
 export interface ItinerariesResponse {
   version: number;
+  /** Type de jour des estimations : semaine, ou week-end (le témoignage ne vaut pas pour le week-end). */
+  jour_type?: "semaine" | "weekend";
   avertissement: string;
   itineraires: Itinerary[];
   /** Le trajet entier en course : taxi compteur, ou woro-woro dans Grand-Bassam (H22, H23). */
