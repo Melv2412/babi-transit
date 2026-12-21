@@ -54,14 +54,15 @@ def _lire(requete, lecteur):
 @api_view(["GET", "POST"])
 @permission_classes([IsAuthenticatedOrReadOnly])
 def waits(request):
-    """GET ?ligne=&direction= : attente par tranche horaire. POST : signaler une attente (contributeur)."""
+    """GET ?ligne=&direction=[&jour=semaine|weekend] : attente par tranche horaire. POST : signaler une attente (contributeur)."""
     data = request.query_params if request.method == "GET" else request.data
     try:
         ligne = _ligne(data)
         direction = _direction(data, ligne)
         if request.method == "GET":
             return Response({"ligne": ligne.nom, "direction": direction,
-                             "tranches": calcul.attentes_par_tranche(ligne.gtfs_id, direction)})
+                             "tranches": calcul.attentes_par_tranche(
+                                 ligne.gtfs_id, direction, jour_type=data.get("jour", ""))})
         arret = _arret(_entier(data, "arret"), "arret")
         if not StopTime.objects.filter(trajet__ligne=ligne, trajet__direction=direction, arret=arret).exists():
             raise Refus({"arret": "cet arrêt n'est pas sur cette ligne, dans ce sens"})
@@ -83,7 +84,8 @@ def waits(request):
     r = WaitReport.objects.create(
         user=request.user, ligne_gtfs_id=ligne.gtfs_id, arret_gtfs_stop_id=arret.gtfs_stop_id, direction=direction,
         version_numero=ligne.version.numero, libelle=f"{ligne.nom} · {arret.nom} → {direction}"[:500],
-        attente_min=attente, tranche=calcul.tranche_de(maintenant), signale_le=maintenant)
+        attente_min=attente, tranche=calcul.tranche_de(maintenant), jour_type=calcul.jour_type_de(maintenant),
+        signale_le=maintenant)
     return Response({"id": r.pk, "libelle": r.libelle, "attente_min": r.attente_min, "tranche": r.tranche,
                      "message": "Merci ! Ton temps d'attente est enregistré.",
                      "supprimable_jusqu_a": calcul.supprimable_jusqu_a(r),
@@ -94,7 +96,7 @@ def waits(request):
 @api_view(["GET", "POST"])
 @permission_classes([IsAuthenticatedOrReadOnly])
 def durations(request):
-    """GET ?ligne=&direction=[&depuis=&vers=] : durée par tranche horaire. POST : signaler une durée de trajet."""
+    """GET ?ligne=&direction=[&depuis=&vers=][&jour=semaine|weekend] : durée par tranche horaire. POST : signaler une durée de trajet."""
     data = request.query_params if request.method == "GET" else request.data
     try:
         ligne = _ligne(data)
@@ -106,7 +108,7 @@ def durations(request):
                              "unite": "minutes" if depuis and vers else "facteur",
                              "tranches": calcul.durees_par_tranche(
                                  ligne.gtfs_id, direction, depuis.gtfs_stop_id if depuis else "",
-                                 vers.gtfs_stop_id if vers else "")})
+                                 vers.gtfs_stop_id if vers else "", jour_type=data.get("jour", ""))})
         if not (depuis and vers):
             raise Refus({"depuis": "attendu : l'arrêt de montée", "vers": "attendu : l'arrêt de descente"})
         monte, arrive = _heure(data.get("monte_le"), "monte_le"), _heure(data.get("arrive_le"), "arrive_le")
@@ -139,7 +141,8 @@ def durations(request):
         user=request.user, ligne_gtfs_id=ligne.gtfs_id, depuis_gtfs_stop_id=depuis.gtfs_stop_id,
         vers_gtfs_stop_id=vers.gtfs_stop_id, direction=direction, version_numero=ligne.version.numero,
         libelle=f"{ligne.nom} · {depuis.nom} → {vers.nom}"[:500], monte_le=monte, arrive_le=arrive,
-        duree_s=duree, duree_gtfs_s=max(duree_gtfs, 0), tranche=calcul.tranche_de(monte), cree_le=maintenant)
+        duree_s=duree, duree_gtfs_s=max(duree_gtfs, 0), tranche=calcul.tranche_de(monte), jour_type=calcul.jour_type_de(monte),
+        cree_le=maintenant)
     return Response({"id": r.pk, "libelle": r.libelle, "duree_min": round(duree / 60, 1), "tranche": r.tranche,
                      "message": "Merci ! Ta durée de trajet est enregistrée.",
                      "supprimable_jusqu_a": calcul.supprimable_jusqu_a(r)}, status=status.HTTP_201_CREATED)

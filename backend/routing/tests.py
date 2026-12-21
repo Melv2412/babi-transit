@@ -55,6 +55,19 @@ class DirectTrip(SimpleTestCase):
         self.assertEqual(peak["etapes"][1]["fourchette_duree_min"], [72, None])
         self.assertEqual(peak["duree_s"], 35 * 60 + 4320)
 
+    def test_weekend_sans_temoignage(self):
+        """Le témoignage décrit la semaine : le week-end, à 7 h, ni attente ni bouchons du témoignage."""
+        [it] = self.net.route((LAT, -3.80), (LAT, -3.90), 7 * H, engine.Calibration(sans_temoignage=True))
+        self.assertEqual(it["etapes"][1]["duree_source"], "gtfs")
+        self.assertEqual(it["etapes"][1]["duree_s"], 1200)  # 20 min du GTFS, sans facteur
+        self.assertEqual(it["duree_s"], engine.WAIT_UNKNOWN_MIN * 60 + 1200)  # attente arbitraire de 15 min
+        self.assertTrue(it["duree_trajet_sans_information"])
+
+    def test_weekend_avec_signalements_confirmes(self):
+        cal = engine.Calibration(waits={(10, "C"): {1: (4, 5, 6)}}, sans_temoignage=True)
+        [it] = self.net.route((LAT, -3.80), (LAT, -3.90), 7 * H, cal)
+        self.assertEqual(it["duree_s"], 5 * 60 + 1200)
+
     def test_duration_without_information(self):
         # 17:00 vers l'ouest : route « lente », sans chiffre -> temps du GTFS, signalé.
         [it] = self.net.route((LAT, -3.80), (LAT, -3.90), 17 * H)

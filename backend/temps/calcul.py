@@ -17,7 +17,7 @@ from django.utils import timezone
 from prix.calcul import quantile
 from routing.engine import SLOTS, Calibration
 
-from .models import DurationReport, Statut, WaitReport
+from .models import DurationReport, JourType, Statut, WaitReport
 
 ATTENTE_MAX_MIN = 240
 DUREE_MIN_S, DUREE_MAX_S = 60, 360 * 60
@@ -41,6 +41,19 @@ def tranche_de(quand):
     return TRANCHES[-1]  # 00-04
 
 
+def jour_type_de(quand):
+    """« semaine » (lundi à vendredi) ou « weekend » (samedi, dimanche), à l'heure d'Abidjan."""
+    return JourType.WEEKEND if timezone.localtime(quand).weekday() >= 5 else JourType.SEMAINE
+
+
+def _du_jour(rows, jour_type):
+    """Restreint à un type de jour. Les signalements d'avant cette distinction (jour_type vide) comptent dans les deux.
+    jour_type vide ou inconnu : pas de restriction."""
+    if jour_type not in (JourType.SEMAINE, JourType.WEEKEND):
+        return rows
+    return rows.filter(jour_type__in=[jour_type, ""])
+
+
 def resume(valeurs):
     """Résumé de [(contributeur, valeur), ...] : statut, médiane, quartiles, nombres de signalements et de
     contributeurs. Un signalement sans compte (supprimé) compte comme un contributeur à lui seul."""
@@ -62,43 +75,49 @@ def _par_tranche(couples):
     return [{"tranche": t, **resume(groupes[t])} for t in TRANCHES]
 
 
-def attentes_par_tranche(ligne_gtfs_id, direction, maintenant=None):
-    """Attente (minutes) par tranche horaire pour une ligne et un sens, sur 60 jours."""
+def attentes_par_tranche(ligne_gtfs_id, direction, maintenant=None, jour_type=""):
+    """Attente (minutes) par tranche horaire pour une ligne et un sens, sur 60 jours (`jour_type` : semaine ou weekend)."""
     maintenant = maintenant or timezone.now()
     rows = WaitReport.objects.filter(ligne_gtfs_id=ligne_gtfs_id, direction=direction, statut=Statut.VALIDE,
                                      signale_le__gte=maintenant - FENETRE)
+    rows = _du_jour(rows, jour_type)
     return _par_tranche([(r.tranche, r.user_id, r.attente_min) for r in rows])
 
 
-def durees_par_tranche(ligne_gtfs_id, direction, depuis="", vers="", maintenant=None):
+def durees_par_tranche(ligne_gtfs_id, direction, depuis="", vers="", maintenant=None, jour_type=""):
     """Durée par tranche horaire (en minutes pour un tronçon précis, sinon facteur appliqué au temps du GTFS).
     Le facteur (durée réelle / durée du GTFS) est celui que lit le moteur d'itinéraire (DURATION_TABLE)."""
     maintenant = maintenant or timezone.now()
     rows = DurationReport.objects.filter(ligne_gtfs_id=ligne_gtfs_id, direction=direction, statut=Statut.VALIDE,
                                          monte_le__gte=maintenant - FENETRE)
+    rows = _du_jour(rows, jour_type)
     if depuis and vers:
         rows = rows.filter(depuis_gtfs_stop_id=depuis, vers_gtfs_stop_id=vers)
         return _par_tranche([(r.tranche, r.user_id, r.duree_s / 60) for r in rows])
     return _par_tranche([(r.tranche, r.user_id, r.duree_s / r.duree_gtfs_s) for r in rows if r.duree_gtfs_s])
 
 
-def calibrage(version, maintenant=None):
+def calibrage(version, maintenant=None, jour_type=""):
     """Ce que lit le moteur d'itinéraire : par ligne et par sens de `version`, les tranches **confirmées**
     (3 contributeurs sur 60 jours) avec leurs quartiles. Une tranche non confirmée garde le témoignage.
-    Les durées sont des facteurs sur le temps du GTFS ; les attentes, des minutes."""
+    Les durées sont des facteurs sur le temps du GTFS ; les attentes, des minutes.
+    `jour_type` (semaine ou weekend) ne garde que les signalements de ce type de jour, plus ceux d'avant la
+    distinction ; vide : tous. Le week-end, les tables du témoignage (qui décrivent la semaine) ne sont pas lues."""
     from transport.models import Route
     maintenant = maintenant or timezone.now()
     depuis = maintenant - FENETRE
     attentes, durees = defaultdict(list), defaultdict(list)
-    for g, d, t, u, v in WaitReport.objects.filter(statut=Statut.VALIDE, signale_le__gte=depuis).values_list(
+    for g, d, t, u, v in _du_jour(WaitReport.objects.filter(statut=Statut.VALIDE, signale_le__gte=depuis),
+                                  jour_type).values_list(
             "ligne_gtfs_id", "direction", "tranche", "user_id", "attente_min"):
         attentes[(g, d, t)].append((u, v))
-    for g, d, t, u, s, gtfs in DurationReport.objects.filter(
-            statut=Statut.VALIDE, monte_le__gte=depuis, duree_gtfs_s__gt=0).values_list(
+    for g, d, t, u, s, gtfs in _du_jour(DurationReport.objects.filter(
+            statut=Statut.VALIDE, monte_le__gte=depuis, duree_gtfs_s__gt=0), jour_type).values_list(
             "ligne_gtfs_id", "direction", "tranche", "user_id", "duree_s", "duree_gtfs_s"):
         durees[(g, d, t)].append((u, s / gtfs))
+    sans_temoignage = jour_type == JourType.WEEKEND  # le témoignage décrit la semaine (Melvin, 20/12/2026)
     if not attentes and not durees:
-        return Calibration()
+        return Calibration(sans_temoignage=sans_temoignage)
     lignes = {g: pk for pk, g in Route.objects.filter(
         version=version, gtfs_id__in={k[0] for k in [*attentes, *durees]}).values_list("pk", "gtfs_id")}
 
@@ -109,7 +128,7 @@ def calibrage(version, maintenant=None):
             if r["statut"] == "confirme" and g in lignes:
                 out.setdefault((lignes[g], d), {})[TRANCHES.index(t)] = (r["p25"], r["mediane"], r["p75"])
         return out
-    return Calibration(waits=table(attentes), factors=table(durees))
+    return Calibration(waits=table(attentes), factors=table(durees), sans_temoignage=sans_temoignage)
 
 
 def refus_limites(user, modele, filtre, champ_date, maintenant):

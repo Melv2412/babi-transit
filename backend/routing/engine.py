@@ -215,11 +215,14 @@ def wait_s(clock_s, heading):
 class Calibration:
     """Temps signalés par les contributeurs et confirmés (3 contributeurs, 60 jours), lus par le moteur à la place
     de la table du témoignage. `waits[(ligne_id, direction)][tranche]` = (p25, médiane, p75) en minutes ;
-    `factors[(ligne_id, direction)][tranche]` = (p25, médiane, p75) sur le temps du GTFS. `tranche` = indice dans SLOTS."""
+    `factors[(ligne_id, direction)][tranche]` = (p25, médiane, p75) sur le temps du GTFS. `tranche` = indice dans SLOTS.
+    `sans_temoignage` : on ignore les tables du témoignage (attente, durée, heures de service), qui décrivent les jours
+    de semaine ; le week-end, sans signalement confirmé, il reste le temps du GTFS et une attente arbitraire."""
 
-    def __init__(self, waits=None, factors=None):
+    def __init__(self, waits=None, factors=None, sans_temoignage=False):
         self.waits = waits or {}
         self.factors = factors or {}
+        self.sans_temoignage = sans_temoignage
 
     @staticmethod
     def slot(clock_s):
@@ -437,7 +440,7 @@ class Network:
                             ridden[s] = (here, p, board[1], i, board)
                     if s in marked and s in previous:
                         at = previous[s][0]
-                        heading = self.heading(pattern, i)
+                        heading = None if calibration and calibration.sans_temoignage else self.heading(pattern, i)
                         signaled_wait = calibration.wait(pattern, at) if calibration else None
                         leaving = at + (round(signaled_wait[1] * 60) if signaled_wait else wait_s(at, heading))
                         if not in_service(pattern.vehicule, leaving, heading):
@@ -493,7 +496,7 @@ class Network:
             arrival, p, i, j, (leaving, _, _) = rides[k][stop]
             pattern = self.patterns[p]
             board_stop = self.stops[pattern.stops[i]]
-            heading = self.heading(pattern, i)
+            heading = None if calibration and calibration.sans_temoignage else self.heading(pattern, i)
             signaled = calibration.factor_table(pattern) if calibration else None
             rng = ride_range(leaving, pattern.times[j] - pattern.times[i], heading, signaled)
             from_reports = bool(signaled and any(signaled.get(Calibration.slot(c)) for c in

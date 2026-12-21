@@ -15,6 +15,14 @@ class Statut(models.TextChoices):
     SUPPRIME = "supprime", "Supprimé par son auteur"
 
 
+class JourType(models.TextChoices):
+    SEMAINE = "semaine", "Semaine (lundi à vendredi)"
+    WEEKEND = "weekend", "Week-end (samedi et dimanche)"
+
+
+JOUR_HELP = "Jour du signalement, à l'heure d'Abidjan. Vide : signalement d'avant cette distinction, compté dans les deux."
+
+
 class WaitReport(models.Model):
     """Minutes attendues à un arrêt avant d'avoir une place dans un véhicule de la ligne, dans un sens donné."""
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
@@ -26,6 +34,7 @@ class WaitReport(models.Model):
     libelle = models.CharField(max_length=500, help_text="Ligne, arrêt et sens tels qu'affichés au signalement.")
     attente_min = models.PositiveSmallIntegerField()
     tranche = models.CharField(max_length=5, help_text="Tranche horaire (RG06) de l'heure du signalement.")
+    jour_type = models.CharField(max_length=7, choices=JourType.choices, blank=True, default="", help_text=JOUR_HELP)
     signale_le = models.DateTimeField(default=timezone.now)
     statut = models.CharField(max_length=10, choices=Statut.choices, default=Statut.VALIDE)
 
@@ -57,6 +66,7 @@ class DurationReport(models.Model):
     duree_gtfs_s = models.PositiveIntegerField(
         help_text="Temps du GTFS sur ce tronçon : sert à calculer le facteur appliqué par le moteur d'itinéraire.")
     tranche = models.CharField(max_length=5, help_text="Tranche horaire (RG06) de l'heure de montée.")
+    jour_type = models.CharField(max_length=7, choices=JourType.choices, blank=True, default="", help_text=JOUR_HELP)
     cree_le = models.DateTimeField(default=timezone.now)
     statut = models.CharField(max_length=10, choices=Statut.choices, default=Statut.VALIDE)
 

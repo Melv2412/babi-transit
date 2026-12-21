@@ -198,3 +198,50 @@ class Calibrage(TestCase):
         self.assertEqual(cal.waits[cle][1][1], 20)  # tranche 06-12 = indice 1, médiane
         self.assertEqual(cal.factors[cle][1][1], 2.0)  # 1200 s pour 600 s de GTFS
         self.assertEqual(calcul.TRANCHES[1], "06-12")
+
+
+class JourDeLaSemaine(TestCase):
+    """Semaine et week-end : le jour est enregistré à l'envoi, et le calibrage ne lit que le bon type de jour
+    (plus les signalements d'avant la distinction, qui comptent dans les deux)."""
+
+    def setUp(self):
+        self.lignes, self.stops = reseau(1)
+        self.ligne = self.lignes["gbaka-1"]
+        self.users = [User.objects.create(username=f"j{i}@example.com") for i in range(3)]
+        self.now = timezone.now().replace(hour=8, minute=0)
+
+    def attente(self, user, minutes, jour):
+        WaitReport.objects.create(user=user, ligne_gtfs_id=self.ligne.gtfs_id, arret_gtfs_stop_id="A",
+                                  direction="C", version_numero=1, libelle="t", attente_min=minutes,
+                                  tranche="06-12", jour_type=jour, signale_le=self.now, statut=Statut.VALIDE)
+
+    def test_jour_type_de(self):
+        from datetime import datetime, timezone as tz
+        self.assertEqual(calcul.jour_type_de(datetime(2026, 12, 18, 9, 0, tzinfo=tz.utc)), "semaine")  # vendredi
+        self.assertEqual(calcul.jour_type_de(datetime(2026, 12, 19, 9, 0, tzinfo=tz.utc)), "weekend")  # samedi
+        self.assertEqual(calcul.jour_type_de(datetime(2026, 12, 20, 9, 0, tzinfo=tz.utc)), "weekend")  # dimanche
+        self.assertEqual(calcul.jour_type_de(datetime(2026, 12, 21, 9, 0, tzinfo=tz.utc)), "semaine")  # lundi
+
+    def test_chaque_type_de_jour_a_ses_signalements(self):
+        for user, minutes in zip(self.users, (10, 20, 30)):
+            self.attente(user, minutes, "semaine")
+        cle = (self.ligne.pk, "C")
+        self.assertEqual(calcul.calibrage(self.ligne.version, self.now, "semaine").waits[cle][1][1], 20)
+        self.assertEqual(calcul.calibrage(self.ligne.version, self.now, "weekend").waits, {})
+        self.assertEqual(calcul.calibrage(self.ligne.version, self.now).waits[cle][1][1], 20)  # sans filtre : tous
+
+    def test_les_anciens_signalements_comptent_dans_les_deux(self):
+        for user, minutes in zip(self.users, (10, 20, 30)):
+            self.attente(user, minutes, "")
+        cle = (self.ligne.pk, "C")
+        for jour in ("semaine", "weekend"):
+            self.assertEqual(calcul.calibrage(self.ligne.version, self.now, jour).waits[cle][1][1], 20)
+
+    def test_le_weekend_ne_melange_pas_les_jours(self):
+        self.attente(self.users[0], 10, "semaine")
+        self.attente(self.users[1], 20, "weekend")
+        self.attente(self.users[2], 30, "weekend")
+        cle = (self.ligne.pk, "C")
+        self.assertEqual(calcul.calibrage(self.ligne.version, self.now, "weekend").waits, {})  # 2 contributeurs
+        self.assertEqual(calcul.calibrage(self.ligne.version, self.now, "semaine").waits, {})  # 1 contributeur
+        self.assertEqual(calcul.calibrage(self.ligne.version, self.now).waits[cle][1][1], 20)  # 3 en tout
